@@ -3777,8 +3777,10 @@ const DEPTS=['Departemen Pemasaran','Akuntansi','SDM','Keuangan','Dafasum','TKPR
 const deptVal=()=>$('pjTipe').value==='Vendor'?$('pjDept').value.trim():$('pjDeptSel').value;
 window.pjTipeCh=()=>{const v=$('pjTipe').value==='Vendor';$('pjDeptSel').classList.toggle('hidden',v);$('pjDeptSel').required=!v;$('pjDept').classList.toggle('hidden',!v);$('pjDept').required=v};
 const _f=window.fetch;window.fetch=function(u,o){try{if(o&&typeof o.body==='string'&&/"action":"(saveMasterApar|deleteAparByUniqueKey)"/.test(o.body)){if(o.body.indexOf('"saveMasterApar"')>0)window.masterHold=Date.now()+25000;const b=JSON.parse(o.body);b.token=localStorage.getItem('wpTok')||'';o=Object.assign({},o,{body:JSON.stringify(b)})}}catch(e){}return _f.apply(this,arguments)};
-let S={master:[],loans:[],topAll:[],topMonth:[],stats:{}},topMode='topMonth',flash='',dirty=false,shellRole='',
-    mine=JSON.parse(localStorage.getItem('pjMine')||'[]');
+let S={master:[],loans:[],topAll:[],topMonth:[],stats:{}},topMode='topMonth',flash='',dirty=false,shellRole='',shellUser='',
+    mine=[];
+const pjU=()=>String((currentUser&&currentUser.username)||'').toLowerCase(),pjWhoKey=()=>'pjWho:'+pjU(),pjMineKey=()=>'pjMine:'+pjU();
+try{localStorage.removeItem('pjWho');localStorage.removeItem('pjMine')}catch(e){}   // data lama dipakai bersama semua akun di perangkat yang sama (penyebab nama karyawan lain muncul)
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=i=>i?new Date(i).toLocaleString('id-ID',{timeZone:'Asia/Jakarta',day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit',hour12:false}).replace(/\./g,':'):'-';
 const nm=m=>m.kategori+(m.varian&&m.varian!=='-'?' — '+m.varian:'');
@@ -3817,7 +3819,7 @@ window.pubTop=m=>{topMode=m;renderAll()};
 const card='bg-white rounded-2xl shadow-lg p-4 md:p-6 border border-slate-100 space-y-3';
 const TABS=['Peminjaman APD','Pengadaan Barang / SPB APD','Permintaan APD','Serah Terima APD','Safety Stock APD'];
 function buildShell(){
- shellRole=currentUser.role;const adm=isAdm();
+ shellRole=currentUser.role;shellUser=currentUser.username;try{mine=JSON.parse(localStorage.getItem(pjMineKey())||'[]')}catch(e){mine=[]}const adm=isAdm();
  const tabs=`<div class="bg-white rounded-2xl shadow-lg p-3 border border-slate-100 flex gap-2 overflow-x-auto text-xs">${TABS.map((t,i)=>`<button onclick="pjTab(${i})" id="pjT${i}" ${i===1&&!adm?'style="display:none"':''} class="whitespace-nowrap px-3.5 py-2 rounded-xl font-bold">${t}</button>`).join('')}</div><div id="pjDev" class="${card} hidden text-center py-10"><p class="text-4xl">🚧</p><p class="font-bold text-slate-700 mt-2" id="pjDevName"></p><p class="text-xs text-slate-500">Fitur ini masih dalam tahap pengembangan.</p></div>`;
  const live=`<div class="${card}"><div class="flex justify-between items-center flex-wrap gap-1"><h2 class="text-sm md:text-base font-bold text-slate-800">🔴 Live Record Peminjaman APD</h2><span class="text-[10px] font-bold text-emerald-600">● realtime (auto-refresh 5 dtk)</span></div><p class="text-[11px] text-slate-500">${adm?'Klik baris untuk melihat detail, bukti pengembalian, atau membatalkan.':'Data Anda langsung muncul di sini. Untuk mengembalikan APD, <b>klik baris Anda</b> berstatus Dipinjam.'}</p><div class="table-container"><table class="w-full text-xs min-w-[640px]">${TH(1)}<tbody id="pjLive"></tbody></table></div></div>`;
  const stock=`<div class="${card}"><h2 class="text-sm md:text-base font-bold text-slate-800">📦 Ketersediaan APD <span class="text-[10px] text-emerald-600">● realtime</span></h2><div id="pjStock" class="grid grid-cols-2 md:grid-cols-4 gap-3"></div></div>`;
@@ -3836,9 +3838,14 @@ function buildShell(){
 <div class="border-t pt-3 grid grid-cols-2 md:grid-cols-5 gap-2 text-xs"><input id="nkKat" placeholder="Jenis APD baru *" class="px-3 py-2 border rounded-xl col-span-2"><input id="nkVar" placeholder="Ukuran/varian (opsional)" class="px-3 py-2 border rounded-xl"><input id="nkIkon" placeholder="Ikon 🦺" maxlength="4" class="px-3 py-2 border rounded-xl"><input id="nkStok" type="number" min="0" placeholder="Stok *" class="px-3 py-2 border rounded-xl"><button onclick="pjAddType()" class="col-span-2 md:col-span-5 bg-red-600 hover:bg-red-700 text-white font-bold py-2.5 rounded-xl">＋ Tambah Jenis APD</button></div></div>`;
  $('apdNew').innerHTML=tabs+`<div id="pjMain" class="space-y-4">${adm?adminPanel+stock+live:stock+form+live}</div>`;
  if(adm){const t=new Date(),z=n=>('0'+n).slice(-2);$('rpTo').value=`${t.getFullYear()}-${z(t.getMonth()+1)}-${z(t.getDate())}`;$('rpFrom').value=`${t.getFullYear()}-${z(t.getMonth()+1)}-01`}
- if(!adm){const w=JSON.parse(localStorage.getItem('pjWho')||'null');if(w){$('pjNama').value=w.n;$('pjReg').value=w.r;$('pjTipe').value=w.t;pjTipeCh();if(w.t==='Vendor')$('pjDept').value=w.d;else $('pjDeptSel').value=DEPTS.includes(w.d)?w.d:''}pjTipeCh();pjAddRow()}
+ if(!adm){let w=null;try{w=JSON.parse(localStorage.getItem(pjWhoKey())||'null')}catch(e){}
+  const ku=currentUser.kind==='karyawan',lock=el=>{el.readOnly=true;el.classList.add('bg-slate-100','text-slate-600');el.title='Terisi otomatis sesuai akun Anda'};
+  if(ku){$('pjNama').value=currentUser.name||'';$('pjReg').value=currentUser.reg||'';$('pjTipe').value='Karyawan';$('pjTipe').disabled=true;lock($('pjNama'));lock($('pjReg'))}   // akun karyawan: nama & no. register otomatis sesuai akun, tidak bisa diganti
+  else{$('pjNama').value=(w&&w.n)||currentUser.name||'';$('pjReg').value=(w&&w.r)||'';if(currentUser.kind==='vendor'){$('pjTipe').value='Vendor';$('pjTipe').disabled=true}else if(w&&w.t)$('pjTipe').value=w.t}
+  pjTipeCh();if(w){if($('pjTipe').value==='Vendor')$('pjDept').value=w.d||'';else $('pjDeptSel').value=DEPTS.includes(w.d)?w.d:''}
+  pjAddRow()}
 }
-window.apdEnter=()=>{if(shellRole!==currentUser.role||!$('pjMain'))buildShell();dirty=false;pjTab(0);apdLoad()};
+window.apdEnter=()=>{if(shellRole!==currentUser.role||shellUser!==currentUser.username||!$('pjMain'))buildShell();dirty=false;pjTab(0);apdLoad()};
 window.pjTab=i=>{if(i===1&&!isAdm())i=0;TABS.forEach((_,k)=>{$('pjT'+k).className='whitespace-nowrap px-3.5 py-2 rounded-xl font-bold '+(k===i?'bg-red-600 text-white shadow':'bg-slate-100 text-slate-700')});$('pjMain').classList.toggle('hidden',i>0);$('pjDev').classList.add('hidden');$('pjDevName').textContent=TABS[i];if(window.spbShow)window.spbShow(i===1);if(window.apdOps)window.apdOps(i)};
 window.pjDirty=()=>dirty=true;
 setInterval(()=>{const c=$('pjClock');if(c)c.textContent=new Date().toLocaleString('id-ID',{timeZone:'Asia/Jakarta',dateStyle:'full',timeStyle:'medium',hour12:false}).replace(/\./g,':')},1000);
@@ -3851,9 +3858,9 @@ window.pjSend=async e=>{e.preventDefault();const it={};
  const items=Object.entries(it).map(([id,jumlah])=>({id,jumlah}));if(!items.length)return toast('Pilih minimal 1 APD.',0);
  for(const x of items){const m=S.master.find(m=>m.id===x.id);if(x.jumlah>m.tersedia)return toast(`Stok ${nm(m)} tinggal ${m.tersedia}.`,0)}
  const f=id=>$(id).value.trim(),b=$('pjSendBtn');b.disabled=true;b.textContent='Mengirim…';
- try{const p={action:'apdCreate',nama:f('pjNama'),reg:f('pjReg'),dept:deptVal(),tipe:$('pjTipe').value,alasan:f('pjAlasan'),items};
+ try{const p={action:'apdCreate',token:localStorage.getItem('wpTok')||'',nama:f('pjNama'),reg:f('pjReg'),dept:deptVal(),tipe:$('pjTipe').value,alasan:f('pjAlasan'),items};
   const r=await post(p);if(!r.ok)throw new Error(r.msg);
-  localStorage.setItem('pjWho',JSON.stringify({n:p.nama,r:p.reg,d:p.dept,t:p.tipe}));mine.push(r.kode);localStorage.setItem('pjMine',JSON.stringify(mine.slice(-30)));
+  localStorage.setItem(pjWhoKey(),JSON.stringify({n:p.nama,r:p.reg,d:p.dept,t:p.tipe}));mine.push(r.kode);localStorage.setItem(pjMineKey(),JSON.stringify(mine.slice(-30)));
   flash=r.kode;toast('✅ Tercatat: '+r.kode);$('pjItems').innerHTML='';pjAddRow();$('pjAlasan').value='';await apdLoad();setTimeout(()=>flash='',3000)
  }catch(err){toast(err.message||'Gagal mengirim',0)}finally{b.disabled=false;b.textContent='Pinjam APD'}};
 
@@ -6164,10 +6171,10 @@ const BLN=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','S
 const dpLong=v=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v||'');return m?(+m[3])+' '+BLN[+m[2]-1]+' '+m[1]:esc(v||'')};
 const dpUkDef=it=>{if(isC(it.ukuran))return String(it.ukuran).replace(/^custom\s*:\s*/i,'').trim()||'Custom';const m=(it.sid&&STK.find(x=>x.id===it.sid))||STK.find(x=>String(x.nama).toLowerCase()===String(it.nama).toLowerCase());return m&&m.sizes&&m.sizes.length&&it.ukuran?it.ukuran:'All Size'};
 const dpUk=it=>typeof it.ukDaftar==='string'?it.ukDaftar:dpUkDef(it);
-const dpAuto=r=>{let b='';const rg=String(r.reg).toLowerCase(),nm=r.items.map(x=>String(x.nama).toLowerCase());
- PM.forEach(p=>{if(p.no===r.no||String(p.reg).toLowerCase()!==rg)return;p.serah.forEach(z=>{if(z.void)return;z.items.forEach(l=>{const it=p.items[l.ix];if(it&&nm.includes(String(it.nama).toLowerCase())&&z.tgl>b)b=z.tgl})})});return b};
-const dpStored=r=>(r.items[0]&&r.items[0].tglTerakhir)||'';
-const dpEff=r=>dpStored(r)||dpAuto(r)||'PERTAMA';
+const dpAuto=(r,it)=>{let b='';const rg=String(r.reg).toLowerCase(),nm=String(it.nama).toLowerCase();
+ PM.forEach(p=>{if(p.no===r.no||String(p.reg).toLowerCase()!==rg)return;p.serah.forEach(z=>{if(z.void)return;z.items.forEach(l=>{const x=p.items[l.ix];if(x&&String(x.nama).toLowerCase()===nm&&z.tgl>b)b=z.tgl})})});return b};
+const dpStored=it=>it.tglTerakhir||'';
+const dpEff=(r,it)=>dpStored(it)||dpAuto(r,it)||'PERTAMA';
 let DPR=[];
 const DPST=['Diajukan','Diverifikasi','Disetujui','Di-SPB-kan','Barang di Gudang','Sebagian','Diserahkan'];
 const dpShrink=f=>new Promise((ok,no)=>{const u=URL.createObjectURL(f),im=new Image();im.onload=()=>{const k=Math.min(1,900/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.72))};im.onerror=()=>no(new Error('File bukan gambar.'));im.src=u});
@@ -6183,35 +6190,35 @@ window.dpList=async()=>{await loadPM();const t=todayISO(),y=t.slice(0,4);
  o.firstElementChild.classList.replace('max-w-3xl','max-w-6xl');dpRows()};
 window.dpRows=()=>{const f=$('dpF').value,t=$('dpT').value,st=[...document.querySelectorAll('.dp-s:checked')].map(x=>x.value);
  DPR=PM.filter(r=>r.tanggal>=f&&r.tanggal<=t&&st.includes(r.status)).slice().sort((a,b)=>(a.tanggal+a.no).localeCompare(b.tanggal+b.no));
- $('dpRows').innerHTML=DPR.length?`<div class="overflow-x-auto"><table class="w-full text-xs"><thead class="bg-slate-100 text-left"><tr><th class="px-2 py-2"><input type="checkbox" checked onchange="document.querySelectorAll('.dp-c').forEach(c=>c.checked=this.checked)"></th><th class="px-2 py-2">Karyawan</th><th class="px-2 py-2">APD yang diajukan</th><th class="px-2 py-2">Ukuran APD (isi bebas)</th><th class="px-2 py-2">Tanggal terakhir menerima APD</th><th class="px-2 py-2">Foto dokumentasi</th></tr></thead><tbody>${DPR.map((r,i)=>dpRowH(r,i)).join('')}</tbody></table></div>`:'<p class="text-center text-slate-400 py-6">Tidak ada permintaan pada filter ini.</p>'};
-const dpRowH=(r,i)=>{const e=dpEff(r),first=e==='PERTAMA',val=/^\d{4}-\d{2}-\d{2}$/.test(e)?e:'',auto=!dpStored(r)&&!!dpAuto(r),warn=first&&!dpStored(r)&&!/baru/i.test(r.jenis);
- return `<tr class="border-t align-top"><td class="px-2 py-2"><input type="checkbox" class="dp-c" data-i="${i}" checked></td>
- <td class="px-2 py-2"><b>${esc(r.reg)}</b> · ${esc(cn(r.nama))}<div class="text-slate-500">${esc(r.dept)}</div><div class="text-[10px] text-slate-400">${esc(r.no)} · ${esc(r.status)} · ${esc(r.jenis)}</div></td>
- <td class="px-2 py-2">${r.items.map(it=>esc(it.nama)+' ×'+it.qty).join('<br>')}<div class="text-[10px] text-slate-400">Isian formulir: ${r.items.map(it=>esc(it.ukuran||'-')).join(', ')}</div></td>
- <td class="px-2 py-2">${r.items.map((it,k)=>`<input id="dpU${i}_${k}" value="${esc(dpUk(it))}" placeholder="mis. 41 / All Size" onchange="dpUkSave(${i})" class="${inp} mb-1">`).join('')}</td>
- <td class="px-2 py-2"><select id="dpM${i}" onchange="dpTgl(${i})" class="${inp}"><option value="P" ${first?'selected':''}>Pengajuan Pertama Kali</option><option value="T" ${first?'':'selected'}>Pernah menerima, tanggal:</option></select><input id="dpD${i}" type="date" value="${val}" ${first?'disabled':''} onchange="dpTgl(${i})" class="${inp} mt-1">
- ${auto?'<div class="text-[10px] text-emerald-700 mt-0.5">Terisi otomatis dari riwayat serah terima di aplikasi (bisa diubah).</div>':''}${warn?'<div class="text-[10px] text-amber-700 mt-0.5">⚠ Belum ada riwayat di aplikasi. Jika karyawan pernah menerima APD sebelumnya, pilih “Pernah menerima” dan isi tanggalnya.</div>':''}</td>
- <td class="px-2 py-2" id="dpFo${i}">${dpFotoH(r,i,first)}</td></tr>`};
-const dpFotoH=(r,i,first)=>first?'<span class="text-slate-400">— (tanda strip, tidak perlu foto)</span>':`${r.items[0].fotoId?'<div class="text-emerald-700 font-semibold mb-1">✅ Foto tersimpan <button onclick="dpFotoDel('+i+')" class="text-red-600 underline ml-1">hapus</button></div>':'<div class="text-amber-700 mb-1">Belum ada foto</div>'}<input type="file" accept="image/*" onchange="dpFoto(${i},this)" class="text-[11px] w-full">`;
-window.dpTgl=async i=>{const r=DPR[i],m=$('dpM'+i).value,d=$('dpD'+i);d.disabled=m==='P';const tgl=m==='P'?'PERTAMA':d.value;$('dpFo'+i).innerHTML=dpFotoH(r,i,m==='P');if(m==='T'&&!d.value)return;
- try{await post({action:'wpPmDoc',no:r.no,tgl});r.items[0].tglTerakhir=tgl;if(tgl==='PERTAMA')r.items[0].fotoId='';$('dpFo'+i).innerHTML=dpFotoH(r,i,tgl==='PERTAMA');toast('Tersimpan.')}catch(e){toast(e.message,0)}};
+ $('dpRows').innerHTML=DPR.length?`<div class="overflow-x-auto"><table class="w-full text-xs"><thead class="bg-slate-100 text-left"><tr><th class="px-2 py-2"><input type="checkbox" checked onchange="document.querySelectorAll('.dp-c').forEach(c=>c.checked=this.checked)"></th><th class="px-2 py-2">Karyawan</th><th class="px-2 py-2">APD yang diajukan</th><th class="px-2 py-2">Ukuran APD (isi bebas)</th><th class="px-2 py-2">Tanggal terakhir menerima APD <span class="font-normal text-slate-500">(per APD)</span></th><th class="px-2 py-2">Foto dokumentasi</th></tr></thead><tbody>${DPR.map((r,i)=>r.items.map((it,k)=>dpItemH(r,i,it,k)).join('')).join('')}</tbody></table></div>`:'<p class="text-center text-slate-400 py-6">Tidak ada permintaan pada filter ini.</p>'};
+const dpItemH=(r,i,it,k)=>{const n=r.items.length,e=dpEff(r,it),first=e==='PERTAMA',val=/^\d{4}-\d{2}-\d{2}$/.test(e)?e:'',auto=!dpStored(it)&&!!dpAuto(r,it),warn=first&&!dpStored(it)&&!/baru/i.test(r.jenis);
+ const head=k===0?`<td rowspan="${n}" class="px-2 py-2"><input type="checkbox" class="dp-c" data-i="${i}" checked></td><td rowspan="${n}" class="px-2 py-2"><b>${esc(r.reg)}</b> · ${esc(cn(r.nama))}<div class="text-slate-500">${esc(r.dept)}</div><div class="text-[10px] text-slate-400">${esc(r.no)} · ${esc(r.status)} · ${esc(r.jenis)}</div></td>`:'';
+ return `<tr class="${k===0?'border-t-2 border-slate-300':'border-t border-dashed'} align-top">${head}
+ <td class="px-2 py-2">${n>1?'<span class="text-slate-400">'+(k+1)+'.</span> ':''}${esc(it.nama)} ×${it.qty}<div class="text-[10px] text-slate-400">Isian formulir: ${esc(it.ukuran||'-')}</div></td>
+ <td class="px-2 py-2"><input id="dpU${i}_${k}" value="${esc(dpUk(it))}" placeholder="mis. 41 / All Size" onchange="dpUkSave(${i})" class="${inp}"></td>
+ <td class="px-2 py-2"><select id="dpM${i}_${k}" onchange="dpTgl(${i},${k})" class="${inp}"><option value="P" ${first?'selected':''}>Pengajuan Pertama Kali</option><option value="T" ${first?'':'selected'}>Pernah menerima, tanggal:</option></select><input id="dpD${i}_${k}" type="date" value="${val}" ${first?'disabled':''} onchange="dpTgl(${i},${k})" class="${inp} mt-1">
+ ${auto?'<div class="text-[10px] text-emerald-700 mt-0.5">Terisi otomatis dari riwayat serah terima di aplikasi (bisa diubah).</div>':''}${warn?'<div class="text-[10px] text-amber-700 mt-0.5">⚠ Belum ada riwayat di aplikasi. Jika pernah menerima APD ini sebelumnya, pilih “Pernah menerima” dan isi tanggalnya.</div>':''}</td>
+ <td class="px-2 py-2" id="dpFo${i}_${k}">${dpFotoH(it,i,k,first)}</td></tr>`};
+const dpFotoH=(it,i,k,first)=>first?'<span class="text-slate-400">— (tanda strip, tidak perlu foto)</span>':`${it.fotoId?'<div class="text-emerald-700 font-semibold mb-1">✅ Foto tersimpan <button onclick="dpFotoDel('+i+','+k+')" class="text-red-600 underline ml-1">hapus</button></div>':'<div class="text-amber-700 mb-1">Belum ada foto</div>'}<input type="file" accept="image/*" onchange="dpFoto(${i},${k},this)" class="text-[11px] w-full">`;
+window.dpTgl=async(i,k)=>{const r=DPR[i],it=r.items[k],m=$('dpM'+i+'_'+k).value,d=$('dpD'+i+'_'+k);d.disabled=m==='P';const tgl=m==='P'?'PERTAMA':d.value;$('dpFo'+i+'_'+k).innerHTML=dpFotoH(it,i,k,m==='P');if(m==='T'&&!d.value)return;
+ try{await post({action:'wpPmDoc',no:r.no,ix:k,tgl});it.tglTerakhir=tgl;if(tgl==='PERTAMA')it.fotoId='';$('dpFo'+i+'_'+k).innerHTML=dpFotoH(it,i,k,tgl==='PERTAMA');toast('Tersimpan.')}catch(e){toast(e.message,0)}};
 window.dpUkSave=async i=>{const r=DPR[i],uk=r.items.map((_,k)=>$('dpU'+i+'_'+k).value.trim());try{await post({action:'wpPmDoc',no:r.no,uk});r.items.forEach((it,k)=>it.ukDaftar=uk[k]);toast('Ukuran tersimpan.')}catch(e){toast(e.message,0)}};
-window.dpFoto=async(i,inp)=>{const f=inp.files[0];if(!f)return;const r=DPR[i];try{const du=await dpShrink(f);const x=await post({action:'wpPmDoc',no:r.no,foto:du});r.items[0].fotoId=x.fotoId;$('dpFo'+i).innerHTML=dpFotoH(r,i,false);toast('Foto tersimpan.')}catch(e){toast(e.message,0)}};
-window.dpFotoDel=async i=>{const r=DPR[i];try{await post({action:'wpPmDoc',no:r.no,fotoDel:true});r.items[0].fotoId='';$('dpFo'+i).innerHTML=dpFotoH(r,i,false)}catch(e){toast(e.message,0)}};
-const dpHTML=(rows,fo,thn,glb,ori)=>{const lst=(r,fn)=>r.items.length>1?r.items.map(it=>'- '+fn(it)).join('<br>'):fn(r.items[0]);
- const body=rows.map((r,i)=>{const e=dpEff(r),first=e==='PERTAMA',img=fo[r.no];
-  return `<tr><td class="c">${i+1}</td><td class="c">${esc(r.reg)}</td><td>${esc(cn(r.nama))}</td><td class="c">${esc(r.dept)}</td><td class="c">${first?'Pengajuan Pertama Kali':dpLong(e)}</td><td>${lst(r,it=>esc(it.nama))}</td><td class="c">${lst(r,it=>esc(dpUk(it)))}</td><td class="c">${first?'-':(img?`<img src="${img}">`:'')}</td></tr>`}).join('');
- return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Daftar Rencana Penerima APD</title><style>body{font-family:Arial,sans-serif;font-size:11px;color:#000;margin:0;padding:16px 20px}h1{font-size:14px;text-align:center;margin:6px 0 12px}table{border-collapse:collapse;width:100%}th,td{border:1.5px solid #000;padding:4px 5px;vertical-align:middle;text-align:center}th{font-size:10.5px}td{color:#000}thead{display:table-header-group}tr{page-break-inside:avoid}.c{text-align:center}td img{max-width:100%;max-height:${ori==='landscape'?'42mm':'46mm'};display:block;margin:0 auto}.ttd{display:flex;justify-content:space-between;margin-top:26px;text-align:center;page-break-inside:avoid}.ttd div{width:210px}.ttd p{margin:0}button{padding:8px 16px;background:#b91c1c;color:#fff;border:0;border-radius:6px;font-weight:bold;cursor:pointer}@media print{.np{display:none}body{padding:0}@page{size:A4 ${ori};margin:12mm}}@media screen{body{max-width:${ori==='landscape'?'1123px':'794px'};margin:0 auto}}</style></head><body>
+window.dpFoto=async(i,k,inp)=>{const f=inp.files[0];if(!f)return;const r=DPR[i],it=r.items[k];try{const du=await dpShrink(f);const x=await post({action:'wpPmDoc',no:r.no,ix:k,foto:du});it.fotoId=x.fotoId;$('dpFo'+i+'_'+k).innerHTML=dpFotoH(it,i,k,false);toast('Foto tersimpan.')}catch(e){toast(e.message,0)}};
+window.dpFotoDel=async(i,k)=>{const r=DPR[i],it=r.items[k];try{await post({action:'wpPmDoc',no:r.no,ix:k,fotoDel:true});it.fotoId='';$('dpFo'+i+'_'+k).innerHTML=dpFotoH(it,i,k,false)}catch(e){toast(e.message,0)}};
+const dpHTML=(rows,fo,thn,glb,ori)=>{let n=0;
+ const body=rows.map(r=>{n++;const m=r.items.length;return r.items.map((it,k)=>{const e=dpEff(r,it),first=e==='PERTAMA',img=fo[r.no+'|'+k];
+  const h=k===0?`<td rowspan="${m}">${n}</td><td rowspan="${m}">${esc(r.reg)}</td><td rowspan="${m}">${esc(cn(r.nama))}</td><td rowspan="${m}">${esc(r.dept)}</td>`:'';
+  return `<tr>${h}<td>${first?'Pengajuan Pertama Kali':dpLong(e)}</td><td>${esc(it.nama)}</td><td>${esc(dpUk(it))}</td><td>${first?'-':(img?`<img src="${img}">`:'')}</td></tr>`}).join('')}).join('');
+ return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Daftar Rencana Penerima APD</title><style>body{font-family:Arial,sans-serif;font-size:11px;color:#000;margin:0;padding:16px 20px}h1{font-size:14px;text-align:center;margin:6px 0 12px}table{border-collapse:collapse;width:100%}th,td{border:1.5px solid #000;padding:4px 5px;vertical-align:middle;text-align:center}th{font-size:10.5px}td{color:#000}thead{display:table-header-group}tr{page-break-inside:avoid}td img{max-width:100%;max-height:${ori==='landscape'?'42mm':'46mm'};display:block;margin:0 auto}button{padding:8px 16px;background:#b91c1c;color:#fff;border:0;border-radius:6px;font-weight:bold;cursor:pointer}@media print{.np{display:none}body{padding:0}@page{size:A4 ${ori};margin:12mm}}@media screen{body{max-width:${ori==='landscape'?'1123px':'794px'};margin:0 auto}}</style></head><body>
 <div class="np" style="margin-bottom:10px"><button onclick="print()">🖨️ Cetak / Simpan PDF</button></div>
 <h1>DAFTAR RENCANA PENERIMA ALAT PELINDUNG DIRI (APD) TAHUN ${esc(thn)}${glb?' GELOMBANG '+esc(glb):''}</h1>
-<table><thead><tr><th style="width:4%">No</th><th style="width:9%">No. Register</th><th style="width:13%">Nama Karyawan</th><th style="width:14%">Departemen / Seksi</th><th style="width:13%">Tanggal Terakhir menerima APD</th><th style="width:16%">Jenis APD yang diajukan</th><th style="width:8%">Ukuran APD</th><th>Dokumentasi</th></tr></thead><tbody>${body}</tbody></table>
-</body></html>`};
+<table><thead><tr><th style="width:4%">No</th><th style="width:9%">No. Register</th><th style="width:13%">Nama Karyawan</th><th style="width:14%">Departemen / Seksi</th><th style="width:13%">Tanggal Terakhir menerima APD</th><th style="width:16%">Jenis APD yang diajukan</th><th style="width:8%">Ukuran APD</th><th>Dokumentasi</th></tr></thead><tbody>${body}</tbody></table></body></html>`};
 window.dpPrint=async()=>{const rows=[...document.querySelectorAll('.dp-c:checked')].map(c=>DPR[+c.dataset.i]).filter(Boolean);if(!rows.length)return toast('Pilih minimal satu permintaan.',0);
- for(const r of rows){const i=DPR.indexOf(r),m=$('dpM'+i);if(m&&m.value==='T'&&!$('dpD'+i).value)return toast('Isi tanggal terakhir menerima untuk '+cn(r.nama)+', atau pilih “Pengajuan Pertama Kali”.',0)}
+ for(const r of rows){const i=DPR.indexOf(r);for(let k=0;k<r.items.length;k++){const m=$('dpM'+i+'_'+k);if(m&&m.value==='T'&&!$('dpD'+i+'_'+k).value)return toast('Isi tanggal terakhir menerima '+r.items[k].nama+' ('+cn(r.nama)+'), atau pilih “Pengajuan Pertama Kali”.',0)}}
  const thn=$('dpY').value||new Date().getFullYear(),glb=$('dpG').value.trim(),ori=$('dpO').value;
  const w=window.open('','_blank');if(!w)return toast('Popup diblokir browser. Izinkan popup lalu coba lagi.',0);w.document.write('<p style="font-family:sans-serif">Menyiapkan daftar…</p>');
- try{const need=rows.filter(r=>dpEff(r)!=='PERTAMA'&&r.items[0].fotoId).map(r=>r.no),fo={};
-  for(let k=0;k<need.length;k+=6){const x=await post({action:'wpPmFotoGet',nos:need.slice(k,k+6)});Object.assign(fo,x.map||{})}
+ try{const need=[];rows.forEach(r=>r.items.forEach((it,k)=>{if(dpEff(r,it)!=='PERTAMA'&&it.fotoId)need.push(r.no+'|'+k)}));const fo={};
+  for(let k=0;k<need.length;k+=6){const x=await post({action:'wpPmFotoGet',refs:need.slice(k,k+6)});Object.assign(fo,x.map||{})}
   w.document.open();w.document.write(dpHTML(rows,fo,thn,glb,ori));w.document.close()}catch(e){w.close();toast(e.message,0)}};
 
 /* ---------- Laporan Pemenuhan Permintaan APD (KPI Pemenuhan APD Karyawan) ---------- */
