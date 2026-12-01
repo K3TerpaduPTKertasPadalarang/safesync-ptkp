@@ -4886,7 +4886,7 @@ html:not(.mob) #navButtonsContainer>button[data-g=u]{order:2}
 html:not(.mob) #navButtonsContainer>button[data-g=m]{order:4;flex:1 1 120px;max-width:215px;justify-content:center}
 }`;
 document.head.appendChild(st);
-const MOD=/switchModule\('(apar|temuan|apd|wp|veh|lap|si)'\)|sopOpen\(|nwAdminOpen\(/;
+const MOD=/switchModule\('(home|apar|temuan|apd|wp|veh|lap|si)'\)|sopOpen\(|nwAdminOpen\(/;
 const tag=()=>{const c=document.getElementById('navButtonsContainer');if(!c)return;[...c.children].forEach(b=>{if(b.tagName==='BUTTON')b.dataset.g=MOD.test(b.getAttribute('onclick')||'')?'m':'u'})};
 const c=document.getElementById('navButtonsContainer');if(c){new MutationObserver(tag).observe(c,{childList:true});tag()}
 })();
@@ -6373,5 +6373,90 @@ window.opTpl=async kind=>{try{const r=await post({action:'wpFmtInfo',kind}),c=r.
 })();
 </script>
 
+<style id="home-css">
+#modulHome{--hm-bg:#fff;--hm-bd:#e2e8f0;--hm-tx:#0f172a;--hm-mu:#64748b;--hm-soft:#f8fafc;--hm-red:#b91c1c}
+html.k3-dark #modulHome{--hm-bg:#111a2e;--hm-bd:#27344b;--hm-tx:#e2e8f0;--hm-mu:#94a3b8;--hm-soft:#0f172a;--hm-red:#f87171}
+#modulHome .hm-wrap{max-width:980px;margin:0 auto;padding:28px 4px 36px}
+#modulHome .hm-hero{text-align:center;padding:18px 8px 6px}
+#modulHome .hm-badge{display:inline-flex;align-items:center;gap:8px;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--hm-red);background:rgba(185,28,28,.08);border:1px solid rgba(185,28,28,.18);padding:5px 12px;border-radius:999px}
+#modulHome .hm-hi{margin:16px 0 0;font-size:15px;color:var(--hm-mu);font-weight:600}
+#modulHome .hm-h1{margin:2px 0 0;font-size:clamp(26px,5vw,42px);line-height:1.15;font-weight:800;color:var(--hm-tx);letter-spacing:-.02em}
+#modulHome .hm-h1 span{background:linear-gradient(135deg,#dc2626,#7f1d1d);-webkit-background-clip:text;background-clip:text;color:transparent}
+#modulHome .hm-role{margin-top:8px;font-size:12px;color:var(--hm-mu)}
+#modulHome .hm-slogan{min-height:56px;margin:18px auto 0;max-width:640px;display:flex;align-items:center;justify-content:center}
+#modulHome .hm-slogan p{margin:0;font-size:clamp(15px,2.4vw,19px);font-weight:600;color:var(--hm-tx);line-height:1.5;transition:opacity .5s ease,transform .5s ease}
+#modulHome .hm-slogan p.out{opacity:0;transform:translateY(6px)}
+#modulHome .hm-slogan i{color:var(--hm-red);font-style:normal;font-weight:800}
+#modulHome .hm-ask{margin:22px auto 0;max-width:720px;display:flex;align-items:center;gap:8px;background:var(--hm-bg);border:1.5px solid var(--hm-bd);border-radius:22px;padding:8px 8px 8px 18px;box-shadow:0 10px 30px -14px rgba(15,23,42,.25);transition:border-color .2s,box-shadow .2s}
+#modulHome .hm-ask:focus-within{border-color:#dc2626;box-shadow:0 12px 34px -14px rgba(220,38,38,.45)}
+#modulHome .hm-ask input{flex:1;min-width:0;border:0;outline:0;background:transparent;font-size:15px;color:var(--hm-tx);padding:10px 0}
+#modulHome .hm-ask input::placeholder{color:var(--hm-mu)}
+#modulHome .hm-ask button{flex:0 0 auto;border:0;cursor:pointer;background:linear-gradient(135deg,#dc2626,#991b1b);color:#fff;font-weight:700;font-size:13px;padding:11px 18px;border-radius:16px}
+#modulHome .hm-chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:12px auto 0;max-width:720px}
+#modulHome .hm-chips button{border:1px solid var(--hm-bd);background:var(--hm-bg);color:var(--hm-mu);font-size:12px;font-weight:600;padding:6px 12px;border-radius:999px;cursor:pointer;transition:all .15s}
+#modulHome .hm-chips button:hover{color:var(--hm-red);border-color:#fca5a5}
+#modulHome .hm-sec{margin:34px 0 12px;display:flex;align-items:center;gap:10px;font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--hm-mu)}
+#modulHome .hm-sec::after{content:"";flex:1;height:1px;background:var(--hm-bd)}
+#modulHome .hm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+#modulHome .hm-card{display:flex;flex-direction:column;align-items:flex-start;gap:6px;text-align:left;cursor:pointer;background:var(--hm-bg);border:1px solid var(--hm-bd);border-radius:18px;padding:16px;color:var(--hm-tx);transition:transform .18s,box-shadow .18s,border-color .18s;animation:hmUp .5s ease both}
+#modulHome .hm-card:hover{transform:translateY(-3px);border-color:#fca5a5;box-shadow:0 14px 26px -16px rgba(185,28,28,.5)}
+#modulHome .hm-ic{width:42px;height:42px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:21px;background:rgba(185,28,28,.09)}
+#modulHome .hm-card b{font-size:14px;font-weight:700}
+#modulHome .hm-card small{font-size:12px;color:var(--hm-mu);line-height:1.45}
+#modulHome .hm-foot{margin-top:30px;text-align:center;font-size:11px;color:var(--hm-mu)}
+@keyframes hmUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){#modulHome *{animation:none!important;transition:none!important}}
+@media (max-width:640px){#modulHome .hm-wrap{padding-top:14px}#modulHome .hm-grid{grid-template-columns:1fr 1fr;gap:10px}#modulHome .hm-card{padding:13px}#modulHome .hm-ask button{padding:10px 14px}}
+</style>
+<script id="home-js">
+(function(){
+const $=id=>document.getElementById(id),esc=v=>String(v==null?'':v).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const CIN='bg-red-800/80 hover:bg-red-700 text-white px-3 py-1.5 rounded-xl text-xs font-semibold shadow transition-all duration-200 whitespace-nowrap flex items-center gap-1',
+ CON='bg-red-700 text-white px-3 py-1.5 rounded-xl text-xs font-bold shadow-md transition-all duration-200 transform hover:scale-105 whitespace-nowrap flex items-center gap-1';
+const SLOGAN=[
+ ['Keselamatan dan kesehatan kerja bukan pilihan, melainkan <i>kewajiban</i> kita bersama.'],
+ ['Target kita setiap hari: <i>pulang selamat dan sehat</i> untuk keluarga tercinta.'],
+ ['<i>Zero accident</i> dimulai dari diri sendiri.'],
+ ['Jika tidak aman, <i>hentikan</i> pekerjaan. Lihat, laporkan, perbaiki.'],
+ ['APD bukan sekadar aturan, tetapi <i>pelindung terakhirmu</i>.'],
+ ['<i>Stop, Think, Act</i>: berhenti sejenak, pikirkan risikonya, lalu bertindak aman.'],
+ ['Bekerja aman, <i>hidup nyaman</i>.'],
+ ['Satu tindakan aman hari ini mencegah <i>kecelakaan</i> esok hari.']];
+const DESC={apar:['Inspeksi dan rekap Alat Pemadam Api Ringan','Pantau kondisi, lokasi, dan inspeksi APAR'],temuan:['Temuan ketidaksesuaian dan tindak lanjutnya','Laporkan dan pantau temuan K3'],apd:['Peminjaman, permintaan, dan serah terima APD','Kelola APD dan stok keselamatan'],wp:['Work Permit dan JSA pekerjaan berisiko','Izin kerja aman sebelum pekerjaan dimulai'],veh:['Inspeksi kendaraan dan alat angkut','Pastikan kendaraan layak operasi'],lap:['Laporan bulanan Seksi K3LH','Rekap kinerja K3 tiap bulan'],si:['Safety Induction karyawan, tamu, dan vendor','Pembekalan keselamatan sebelum bekerja'],sop:['Dokumen SOP dan Instruksi Kerja (IK)','Pedoman kerja aman yang berlaku'],news:['Kelola berita dan materi sosialisasi K3','Informasi K3 terbaru untuk semua']};
+const CU=()=>typeof currentUser!=='undefined'&&currentUser?currentUser:{};
+const sapa=()=>{const h=new Date().getHours();return h<11?'Selamat pagi':h<15?'Selamat siang':h<18?'Selamat sore':'Selamat malam'};
+const roleTxt=()=>{const u=CU();return u.role==='admin'?'Administrator Seksi K3LH':u.kind==='vendor'?'Akun Vendor / Kontraktor':'Karyawan PT Kertas Padalarang'};
+const key=b=>{const o=b.getAttribute('onclick')||'';let m=/switchModule\('(\w+)'\)/.exec(o);if(m)return m[1];if(/sopOpen/.test(o))return 'sop';if(/nwAdminOpen/.test(o))return 'news';return ''};
+let TM=null,IX=0;
+function mount(){if($('modulHome'))return;const a=$('modulApar');if(!a)return;a.insertAdjacentHTML('beforebegin','<div id="modulHome" class="hidden"></div>')}
+function cards(){const nav=$('navButtonsContainer');if(!nav)return '';const bs=[...nav.querySelectorAll('button')].filter(b=>b.id!=='navHome'&&b.id!=='navProfile'&&key(b)&&b.style.display!=='none');
+ return bs.map((b,i)=>{const k=key(b),txt=b.textContent.trim(),em=(/^\S+/.exec(txt)||[''])[0],name=txt.slice(em.length).trim()||txt,d=(DESC[k]||['',''])[CU().role==='admin'?0:1];
+  return `<button type="button" class="hm-card" style="animation-delay:${i*45}ms" data-k="${k}" data-i="${i}"><span class="hm-ic">${esc(em)}</span><b>${esc(name)}</b><small>${esc(d)}</small></button>`}).join('')}
+function render(){mount();const h=$('modulHome');if(!h)return;const u=CU(),nm=esc(u.name||u.username||'');
+ h.innerHTML=`<div class="hm-wrap"><div class="hm-hero"><span class="hm-badge">⛑️ Portal K3 Terpadu · PT Kertas Padalarang</span>
+ <p class="hm-hi">${sapa()} 👋</p><h1 class="hm-h1">Selamat Datang, <span>${nm}</span></h1><div class="hm-role">${esc(roleTxt())}</div>
+ <div class="hm-slogan"><p id="hmSlogan">${SLOGAN[0][0]}</p></div>
+ <form class="hm-ask" id="hmAsk" autocomplete="off"><span style="font-size:20px">🤖</span><input id="hmQ" type="text" maxlength="400" placeholder="Tanya K3: apa yang ingin Anda ketahui hari ini?" aria-label="Tanya K3"><button type="submit">Tanya K3</button></form>
+ <div class="hm-chips"><button type="button" data-q="Apa saja APD wajib untuk bekerja di area produksi?">APD wajib area produksi</button><button type="button" data-q="Bagaimana cara menggunakan APAR dengan benar?">Cara pakai APAR</button><button type="button" data-q="Apa langkah yang harus dilakukan saat terjadi kecelakaan kerja?">Saat terjadi kecelakaan kerja</button></div></div>
+ <div class="hm-sec">Akses cepat</div><div class="hm-grid" id="hmGrid">${cards()}</div>
+ <div class="hm-foot">Keselamatan adalah tanggung jawab kita bersama · Departemen Jaminan Keandalan dan K3LH</div></div>`;
+ h.querySelector('#hmGrid').onclick=e=>{const c=e.target.closest('.hm-card');if(!c)return;const nav=$('navButtonsContainer'),bs=[...nav.querySelectorAll('button')].filter(b=>b.id!=='navHome'&&b.id!=='navProfile'&&key(b)&&b.style.display!=='none'),b=bs[+c.dataset.i];if(b)b.click()};
+ const ask=q=>{q=(q||'').trim();const mini=$('k3AskMini'),chat=$('k3Chat');if(!mini){return}if(!chat||!chat.classList.contains('on'))mini.click();setTimeout(()=>{const i=$('k3cIn');if(!i)return;if(q){i.value=q;const s=$('k3cSend');if(s)s.click()}else i.focus()},120)};
+ h.querySelector('#hmAsk').onsubmit=e=>{e.preventDefault();const i=$('hmQ');ask(i.value);i.value=''};
+ h.querySelectorAll('.hm-chips button').forEach(b=>b.onclick=()=>ask(b.dataset.q));
+ clearInterval(TM);IX=0;TM=setInterval(()=>{const p=$('hmSlogan');if(!p||$('modulHome').classList.contains('hidden'))return;p.classList.add('out');setTimeout(()=>{IX=(IX+1)%SLOGAN.length;p.innerHTML=SLOGAN[IX][0];p.classList.remove('out')},500)},6500)}
+function setNav(on){const nav=$('navButtonsContainer');if(!nav)return;nav.querySelectorAll('button').forEach(b=>{if(b.id!=='navProfile'&&/switchModule\(|sopOpen\(/.test(b.getAttribute('onclick')||''))b.className=CIN});const n=$('navHome');if(n)n.className=on?CON:CIN}
+const HIDE=['modulApar','modulTemuan','modulApd','modulWp','modulLocked','modulProfile','modulSop','modulVeh','modulLap','modulSi','modulTutup'];
+const SM=window.switchModule;
+window.switchModule=function(m){const h=$('modulHome');
+ if(m==='home'){mount();HIDE.forEach(i=>{const e=$(i);if(e)e.classList.add('hidden')});render();$('modulHome').classList.remove('hidden');setNav(true);window.scrollTo(0,0);return}
+ if(h){h.classList.add('hidden');clearInterval(TM)}
+ const r=SM.apply(this,arguments);const n=$('navHome');if(n){n.className=CIN;n.style.display=''}return r};
+const SN=window.setupNavigation;
+window.setupNavigation=function(){SN.apply(this,arguments);const nav=$('navButtonsContainer');
+ if(nav&&!$('navHome'))nav.insertAdjacentHTML('afterbegin','<button onclick="switchModule(\'home\')" id="navHome" class="'+CIN+'"><span>🏠</span> Beranda</button>');
+ window.switchModule('home')};
+})();
+</script>
 </body>
 </html>
