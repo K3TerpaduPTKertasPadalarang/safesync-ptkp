@@ -5846,6 +5846,7 @@ window.spbForm=async i=>{await loadStk();
   <div><label class="font-semibold text-slate-600">Status</label><select id="spbSt" class="${inp}">${['Draft','Diajukan','Disetujui','Selesai','Dibatalkan'].map(s=>`<option ${x&&x.status===s?'selected':''}>${s}</option>`).join('')}</select></div>
   <div class="col-span-2"><label class="font-semibold text-slate-600">Unit / Bagian pemohon *</label><input id="spbUnit" class="${inp}" value="${esc(x?x.unit:'K3LH')}"></div>
   <div class="col-span-2"><label class="font-semibold text-slate-600">Perihal</label><input id="spbPer" class="${inp}" value="${esc(x?x.perihal:'Pengadaan APD')}"></div></div>
+ ${x?'':`<details id="spbPm" class="border border-red-200 bg-red-50/40 rounded-xl p-2" ontoggle="if(this.open)spbPmLoad()"><summary class="font-bold text-red-700 cursor-pointer">☑ Ambil dari Daftar Permintaan APD <span class="font-normal text-slate-500">(opsional)</span></summary><div id="spbPmBox" class="mt-2 text-xs text-slate-500">Memuat daftar permintaan…</div></details>`}
  <div><div class="flex justify-between items-center"><label class="font-bold text-slate-700">Daftar barang *</label><button type="button" onclick="spbAddItem()" class="text-[11px] font-bold text-red-700">+ Tambah barang</button></div>
   <div id="spbItems" class="space-y-1.5 mt-1">${(x&&x.items.length?x.items:[{}]).map(itemRow).join('')}</div>
   <p class="text-[10px] text-slate-400 mt-1">Urutan kolom: Item code (opsional) · Nama barang · Type/Ukuran/Merk/Spesifikasi · Jumlah · Satuan · Keterangan. <b>Barang APD wajib dipilih dari daftar Safety Stock</b> (bila belum ada, tambahkan dulu di menu Safety Stock APD). Pilihan “Lainnya” hanya untuk barang non-APD, mis. pulpen/ATK, dan tidak masuk Safety Stock.</p></div>
@@ -5854,6 +5855,29 @@ window.spbForm=async i=>{await loadStk();
  <div class="flex gap-2 justify-end pt-1 flex-wrap"><button onclick="document.getElementById('spbModal').remove()" class="px-4 py-2 rounded-xl bg-slate-100 font-bold">Batal</button><button id="spbSave" onclick="spbSave(false)" class="px-4 py-2 rounded-xl bg-slate-900 text-white font-bold">💾 Simpan</button><button id="spbSavePrint" onclick="spbSave(true)" class="px-4 py-2 rounded-xl bg-red-700 text-white font-bold">💾🖨️ Simpan &amp; Cetak</button></div></div>`;
  document.body.appendChild(d);
 };
+/* ---------- ceklis: ambil barang SPB dari daftar Permintaan APD ---------- */
+let SPPM=[];
+const spPmStok=it=>{const cu=/^custom\s*:/i.test(String(it.ukuran||''));if(cu)return null;const m=(it.sid&&STKL.find(z=>z.id===it.sid))||STKL.find(z=>String(z.nama).toLowerCase()===String(it.nama).toLowerCase());if(!m)return null;
+ if((m.sizes||[]).length){const e=m.sizes.find(z=>String(z.u).toLowerCase()===String(it.ukuran||'').trim().toLowerCase());return e?e.s:0}return m.stok};
+const spPmUsed=()=>{const u={};document.querySelectorAll('.spb-it[data-links]').forEach(r=>{try{JSON.parse(r.dataset.links).forEach(l=>u[l.no+'#'+l.i]=1)}catch(e){}});return u};
+window.spbPmLoad=async()=>{const b=$('spbPmBox');if(!b||b.dataset.ok==='1')return;
+ try{const r=await post({action:'wpPmList'});SPPM=(r.list||[]).filter(p=>p.status==='Disetujui').slice().sort((a,c)=>(a.tanggal+a.no).localeCompare(c.tanggal+c.no));b.dataset.ok='1';spbPmRender()}catch(e){b.textContent=e.message}};
+window.spbPmRender=()=>{const b=$('spbPmBox');if(!b)return;const used=spPmUsed(),L=[];
+ SPPM.forEach((p,pi)=>p.items.forEach((it,ix)=>{const sisa=it.qty-(it.spbQty||0);if(sisa<=0)return;L.push({p,pi,it,ix,sisa,k:p.no+'#'+ix})}));
+ if(!L.length){b.innerHTML='<p class="text-slate-500">Tidak ada permintaan berstatus <b>Disetujui</b> yang masih menunggu SPB.</p>';return}
+ b.innerHTML=`<p class="text-slate-500 mb-1">Centang barang yang akan di-SPB-kan. Jumlah awal diisi <b>kekurangan stok</b> (bila stok sudah cukup, label hijau, tidak perlu SPB). Barang yang dipilih otomatis <b>terhubung</b> ke permintaannya.</p>
+ <div class="max-h-64 overflow-y-auto border rounded-lg bg-white"><table class="w-full text-[11px]"><thead class="bg-slate-100 text-left"><tr><th class="px-2 py-1"></th><th class="px-2 py-1">Permintaan</th><th class="px-2 py-1">APD</th><th class="px-2 py-1">Stok</th><th class="px-2 py-1">Jumlah di-SPB</th></tr></thead><tbody>${L.map((x,i)=>{const st=spPmStok(x.it),sug=st===null?x.sisa:Math.max(0,x.sisa-st),dis=!!used[x.k];
+  const lb=st===null?'<span class="text-slate-500">cek manual</span>':sug<=0?`<span class="text-emerald-700 font-semibold">${st} · cukup</span>`:st>0?`<span class="text-amber-700 font-semibold">${st} · kurang ${sug}</span>`:'<span class="text-red-700 font-semibold">0 · kosong</span>';
+  return `<tr class="border-t ${dis?'opacity-40':''}"><td class="px-2 py-1"><input type="checkbox" class="sppm-c" data-i="${i}" ${dis?'disabled':''}></td><td class="px-2 py-1"><b>${esc(x.p.no)}</b><div class="text-slate-500">${esc(x.p.nama)} · ${esc(x.p.dept)}</div></td><td class="px-2 py-1">${esc(x.it.nama)}${x.it.ukuran?' <span class="text-slate-500">('+esc(x.it.ukuran)+')</span>':''}<div class="text-slate-500">sisa ${x.sisa} ${esc(x.it.satuan||'')}</div></td><td class="px-2 py-1">${lb}</td><td class="px-2 py-1"><input type="number" min="1" max="${x.sisa}" value="${sug>0?sug:x.sisa}" class="sppm-q w-16 border rounded px-1 py-0.5 text-center" data-i="${i}"></td></tr>`}).join('')}</tbody></table></div>
+ <div class="flex gap-2 justify-end mt-2 flex-wrap"><button type="button" onclick="document.querySelectorAll('.sppm-c:not(:disabled)').forEach(c=>c.checked=true)" class="px-3 py-1.5 rounded-lg bg-slate-100 font-bold">Pilih semua</button><button type="button" onclick="spbPmAdd()" class="px-3 py-1.5 rounded-lg bg-red-700 text-white font-bold">➕ Masukkan ke Daftar Barang</button></div>`;
+ b._L=L};
+window.spbPmAdd=()=>{const b=$('spbPmBox'),L=b&&b._L;if(!L)return;const picks=[];
+ document.querySelectorAll('.sppm-c:checked').forEach(c=>{const i=+c.dataset.i,x=L[i],q=Math.round(+document.querySelector('.sppm-q[data-i="'+i+'"]').value);if(!x||!(q>0))return;if(q>x.sisa)return toast('Jumlah '+x.it.nama+' melebihi sisa ('+x.sisa+').',0),picks.push(null);picks.push({x,q})});
+ if(picks.includes(null))return;if(!picks.length)return toast('Centang minimal satu barang.',0);
+ const G={},order=[];picks.forEach(({x,q})=>{const k=(x.it.nama+'|'+x.it.ukuran+'|'+x.it.satuan).toLowerCase();if(!G[k]){G[k]={sid:x.it.sid||'',nama:x.it.nama,ukuran:x.it.ukuran||'',satuan:x.it.satuan||'Pcs',qty:0,who:[],links:[]};order.push(k)}const g=G[k];g.qty+=q;g.who.push(x.p.nama+' ('+q+')');g.links.push({no:x.p.no,i:x.ix,qty:q})});
+ const box=$('spbItems');[...box.querySelectorAll('.spb-it')].forEach(r=>{if(!r.querySelector('.it-sel').value&&!r.dataset.links)r.remove()});   // buang baris kosong awal
+ order.forEach(k=>{const g=G[k];box.insertAdjacentHTML('beforeend',itemRow({sid:g.sid,nama:g.nama,ukuran:g.ukuran,satuan:g.satuan,qty:g.qty,ket:'Untuk: '+g.who.join(', ')}));const row=box.lastElementChild;row.dataset.links=JSON.stringify(g.links);const q=row.querySelector('.it-q');q.readOnly=true;q.classList.add('bg-slate-100');q.title='Jumlah mengikuti pilihan permintaan. Hapus baris lalu pilih ulang bila ingin mengubah.';row.insertAdjacentHTML('beforeend','<div class="col-span-12 text-[10px] text-emerald-700">🔗 Terhubung ke permintaan: '+[...new Set(g.links.map(l=>l.no))].map(esc).join(', ')+'</div>')});
+ toast(order.length+' barang dimasukkan ke daftar.');spbPmRender()};
 window.spbSave=async pr=>{
  let bad='';const items=[];
  document.querySelectorAll('.spb-it').forEach(r=>{if(bad)return;const v=r.querySelector('.it-sel').value;if(!v)return;
@@ -5869,12 +5893,15 @@ window.spbSave=async pr=>{
  let no=v('spbNo');const sf=$('spbNoSfx');if(no&&sf&&sf.dataset.full!=='1'&&no.indexOf('/')<0){if(/^\d{1,2}$/.test(no))no=no.padStart(3,'0');no+=noSfx($('spbTgl').value)}
  const p={action:'wpSpbSave',orig:EDIT?EDIT.no:'',no,tanggal:$('spbTgl').value,status:$('spbSt').value,unit:v('spbUnit'),perihal:v('spbPer'),keterangan:v('spbKet'),items,dibuat:sg('dibuat'),mengetahui:sg('mengetahui'),menyetujui:sg('menyetujui')};
  if(!p.unit)return toast('Unit / bagian pemohon wajib diisi.',0);
+ const links=[];document.querySelectorAll('.spb-it[data-links]').forEach(r=>{try{JSON.parse(r.dataset.links).forEach(l=>links.push(l))}catch(e){}});
  const b1=$('spbSave'),b2=$('spbSavePrint');b1.disabled=b2.disabled=true;
  const w=pr?window.open('','_blank'):null;
  try{
   const r=await post(p);
   try{localStorage.setItem('spbSign',JSON.stringify({dibuat:p.dibuat,mengetahui:p.mengetahui,menyetujui:p.menyetujui}))}catch(e){}
-  $('spbModal').remove();toast('SPB '+r.no+' tersimpan.');await spbLoad();
+  $('spbModal').remove();toast('SPB '+r.no+' tersimpan.');
+  if(links.length){try{await post({action:'wpPmLink',spb:r.no,lines:links});toast('SPB '+r.no+' tersimpan dan terhubung ke '+[...new Set(links.map(l=>l.no))].length+' permintaan.')}catch(e2){toast('SPB tersimpan, tetapi gagal dihubungkan ke permintaan: '+e2.message+' Hubungkan lewat menu Permintaan APD.',0)}}
+  await spbLoad();
   if(pr)await doPrint(r.no,w);
  }catch(e){if(w)w.close();toast(e.message,0);b1.disabled=b2.disabled=false}
 };
@@ -6090,11 +6117,13 @@ const padData=id=>{const c=$(id);if(!c||!c.dirty)return '';const w=c.width,H=c.h
  const o=document.createElement('canvas');o.width=300;o.height=100;o.getContext('2d').drawImage(c,sx,sy,sw,sh,(300-dw)/2,(100-dh)/2,dw,dh);return o.toDataURL('image/png')};
 window.opPadClr=id=>{const c=$(id);c.getContext('2d').clearRect(0,0,c.width,c.height);c.dirty=0};
 window.opPadLast=id=>{const v=localStorage.getItem(parafKey());if(!v)return toast('Belum ada paraf tersimpan di perangkat ini.',0);const c=$(id),im=new Image();im.onload=()=>{c.getContext('2d').clearRect(0,0,c.width,c.height);c.getContext('2d').drawImage(im,0,0,c.width,c.height);c.dirty=1};im.src=v};
+const K3N=['Muhammad Fahrurozi','Asep Hendar Lesmana'];   // pilihan nama terang petugas K3LH (harus sama dengan PM_K3LH di Code.gs)
+const k3Sel=(id,u)=>{const cur=K3N.includes(cn(u.name))?cn(u.name):K3N[0];return `<label class="block"><span class="font-semibold">Nama terang *</span><select id="${id}" class="${inp}">${K3N.map(n=>`<option ${n===cur?'selected':''}>${n}</option>`).join('')}</select></label>`};
 const brief=r=>`<div class="bg-slate-50 rounded-xl p-3"><b>${esc(r.no)}</b> · ${esc(r.nama)} (${esc(r.dept)})<div class="text-slate-600">${itxt(r.items)}</div><div class="text-slate-500">Alasan: ${esc(r.alasan)}</div></div>`;
 window.opVerif=no=>{const r=PM.find(x=>x.no===no);if(!r)return;const u=currentUser||{};
- modal(`<h3 class="font-bold text-sm">✍️ Verifikasi K3LH</h3>${brief(r)}<p class="font-bold">Paraf verifikator *</p>${padHTML('vfPad')}<p>Nama terang: <b>${esc(cn(u.name))}</b></p>
+ modal(`<h3 class="font-bold text-sm">✍️ Verifikasi K3LH</h3>${brief(r)}<p class="font-bold">Paraf verifikator *</p>${padHTML('vfPad')}${k3Sel('vfNm',u)}
  <div class="flex gap-2 justify-end"><button onclick="document.getElementById('opModal').remove()" class="px-4 py-2 rounded-xl bg-slate-100 font-bold">Batal</button><button id="vfGo" class="${bR}">Verifikasi &amp; Paraf</button></div>`);padInit('vfPad');
- $('vfGo').onclick=async()=>{const ttd=padData('vfPad');if(!ttd)return toast('Bubuhkan paraf terlebih dulu.',0);$('vfGo').disabled=true;try{await post({action:'wpPmVerif',no,ttd});localStorage.setItem(parafKey(),ttd);closeM();toast('Permintaan diverifikasi.');pmView()}catch(e){toast(e.message,0);$('vfGo').disabled=false}}};
+ $('vfGo').onclick=async()=>{const ttd=padData('vfPad');if(!ttd)return toast('Bubuhkan paraf terlebih dulu.',0);$('vfGo').disabled=true;try{await post({action:'wpPmVerif',no,ttd,nama:$('vfNm').value});localStorage.setItem(parafKey(),ttd);closeM();toast('Permintaan diverifikasi.');pmView()}catch(e){toast(e.message,0);$('vfGo').disabled=false}}};
 window.opSendAppr=no=>{const r=PM.find(x=>x.no===no);if(!r)return;const L=APR.filter(p=>p.reg!==String(r.reg).toLowerCase());
  modal(`<h3 class="font-bold text-sm">📨 Kirim ke Penyetuju</h3>${brief(r)}${r.minta?`<div class="bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 text-amber-800">Saat ini menunggu persetujuan <b>${esc(r.minta.nama)}</b> (dikirim ${esc(r.minta.at)}).</div>`:''}
  <label class="block"><span class="font-semibold">Penyetuju *</span><select id="apWho" class="${inp}">${L.map(p=>`<option value="${esc(p.reg)}" ${r.minta&&r.minta.reg===p.reg?'selected':''}>${esc(p.nama)}</option>`).join('')}</select></label>
@@ -6161,9 +6190,9 @@ window.stSave=async()=>{const items=[...document.querySelectorAll('.st-q')].map(
  const ttd=padData('stPad');if(!ttd)return toast('Bubuhkan paraf penerima terlebih dulu.',0);const b=$('stSave');b.disabled=true;try{const r=await post({action:'wpSerahSave',no:$('stPm').value,tanggal:$('stTgl').value,kondisi:$('stKon').value.trim(),items,ttd});localStorage.setItem(parafKey(),ttd);closeM();toast('Serah terima '+r.no+' tersimpan.');stView()}catch(e){toast(e.message,0);b.disabled=false}};
 window.opHand=no=>{const z=ser().find(x=>x.no===no);if(!z)return;const u=currentUser||{};
  modal(`<h3 class="font-bold text-sm">✍️ Paraf Penyerah (K3LH)</h3><div class="bg-slate-50 rounded-xl p-3"><b>${esc(z.no)}</b> · ${esc(z.pm.nama)} (${esc(z.pm.dept)})<div class="text-slate-600">${itxt(z.items)}</div><div class="text-slate-500">Tanggal terima: ${fmtTgl(z.tgl)}</div></div>
- <p class="font-bold">Paraf penyerah *</p>${padHTML('hdPad')}<p>Nama terang: <b>${esc(cn(u.name))}</b></p>
+ <p class="font-bold">Paraf penyerah *</p>${padHTML('hdPad')}${k3Sel('hdNm',u)}
  <div class="flex gap-2 justify-end"><button onclick="document.getElementById('opModal').remove()" class="px-4 py-2 rounded-xl bg-slate-100 font-bold">Batal</button><button id="hdGo" class="${bR}">Simpan Paraf</button></div>`);padInit('hdPad');
- $('hdGo').onclick=async()=>{const ttd=padData('hdPad');if(!ttd)return toast('Bubuhkan paraf terlebih dulu.',0);$('hdGo').disabled=true;try{await post({action:'wpSerahHand',no,ttd});localStorage.setItem(parafKey(),ttd);closeM();toast('Paraf penyerah tersimpan.');stView()}catch(e){toast(e.message,0);$('hdGo').disabled=false}}};
+ $('hdGo').onclick=async()=>{const ttd=padData('hdPad');if(!ttd)return toast('Bubuhkan paraf terlebih dulu.',0);$('hdGo').disabled=true;try{await post({action:'wpSerahHand',no,ttd,nama:$('hdNm').value});localStorage.setItem(parafKey(),ttd);closeM();toast('Paraf penyerah tersimpan.');stView()}catch(e){toast(e.message,0);$('hdGo').disabled=false}}};
 window.opVoid=async no=>{if(!confirm('Batalkan serah terima '+no+'? Stok akan dikembalikan.'))return;try{await post({action:'wpSerahVoid',no});toast('Serah terima dibatalkan, stok dikembalikan.');opsReload()}catch(e){toast(e.message,0)}};
 
 /* ---------- Daftar Rencana Penerima APD (cetak) ---------- */
