@@ -5788,7 +5788,7 @@ function captionOf(kat,it,url){
  return KAT[kat].t+': '+it.judul+(d?'\n\n'+d:'')+(okUrl(it.link)?'\n\n🔗 Sumber: '+it.link:'')+'\n\n📲 Baca berita dan sosialisasi K3 lainnya di Portal K3 Terpadu PT Kertas Padalarang:\n'+url}
 function openShare(kat){
  const st=S[kat],it=st.items[st.i];if(!it)return;
- const url=shareUrl(kat,it),txt=shareText(kat,it),full=captionOf(kat,it,url),eu=encodeURIComponent;
+ let full;const url=shareUrl(kat,it),txt=shareText(kat,it),eu=encodeURIComponent;full=captionOf(kat,it,url);
  const subj=KAT[kat].t.replace(/^[^\wA-Za-z]+/,'')+': '+it.judul,go2=u=>window.open(u,'_blank','noopener,noreferrer');
  const isImg=/^image\//.test(it.mime||'');
  const nativeShare=async()=>{try{const data={title:it.judul,text:full};
@@ -5799,7 +5799,7 @@ function openShare(kat){
   if(isImg&&navigator.share&&navigator.canShare){try{const f=await fileFor(it);if(navigator.canShare({files:[f]})){await navigator.share({files:[f],text:full});return}}catch(e){if(e&&e.name==='AbortError')return}}
   await copyTxt(full,'Teks disalin. Instagram tidak menyediakan tautan berbagi web: unggah materi secara manual lewat aplikasi Instagram.');go2('https://www.instagram.com/')};
  if(isImg)getFile(it).catch(()=>{});
- const fileShare=fb=>async()=>{if(isImg&&navigator.share&&navigator.canShare){try{try{navigator.clipboard.writeText(full)}catch(e){}const f=await fileFor(it);if(navigator.canShare({files:[f]})){await navigator.share({files:[f],text:full});nwToast('Keterangan juga sudah disalin. Bila kolom chat kosong, tempel (paste) di sana.');return}}catch(e){if(e&&e.name==='AbortError')return}}fb()};
+ const fileShare=fb=>async()=>{if(isImg&&navigator.share&&navigator.canShare){try{try{navigator.clipboard.writeText(full)}catch(e){}const f=await fileFor(it);if(navigator.canShare({files:[f]})){await navigator.share({files:[f],text:full});nwToast('Keterangan sudah disalin. Bila kolom pesan kosong, tempel dengan Ctrl+V (HP: tahan lalu Tempel).');return}}catch(e){if(e&&e.name==='AbortError')return}}fb()};
  const dl=async()=>{try{const f=await fileFor(it),a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}catch(e){nwToast('Materi tidak dapat diunduh.',1)}};
  const T=[
   ['WhatsApp','#25D366','WA',fileShare(()=>go2('https://wa.me/?text='+eu(full)))],
@@ -5816,8 +5816,8 @@ function openShare(kat){
  if(it.mime)T.push(['Unduh materi','#0f766e','⬇',dl]);
  if(navigator.share)T.push(['Aplikasi lain','#b91c1c','⋯',nativeShare]);
  const o=document.createElement('div');o.className='fixed inset-0 nw-shm';o.style.zIndex='320';
- o.innerHTML='<div class="nw-sh" role="dialog" aria-label="Bagikan"><div style="display:flex;justify-content:space-between;gap:10px"><div style="min-width:0"><h4>Bagikan</h4><p></p></div><button type="button" class="nw-x" aria-label="Tutup" style="background:none;border:0;font-size:22px;line-height:1;color:#64748b;cursor:pointer">✕</button></div><div class="nw-sg"></div><div class="nw-shl"><input readonly aria-label="Tautan"><button type="button">Salin</button></div></div>';
- o.querySelector('p').textContent=it.judul;
+ o.innerHTML='<div class="nw-sh" role="dialog" aria-label="Bagikan"><div style="display:flex;justify-content:space-between;gap:10px"><div style="min-width:0"><h4>Bagikan</h4><p></p></div><button type="button" class="nw-x" aria-label="Tutup" style="background:none;border:0;font-size:22px;line-height:1;color:#64748b;cursor:pointer">✕</button></div><label style="display:block;margin-top:10px;font-size:11px;font-weight:700;color:#475569">Keterangan (bisa diedit sebelum dibagikan)<textarea class="nw-cap" rows="7" maxlength="1500" style="display:block;width:100%;margin-top:4px;border:1px solid #cbd5e1;border-radius:10px;padding:8px;font-size:12px;font-weight:400;line-height:1.45;color:#0f172a"></textarea></label><div class="nw-sg"></div><div class="nw-shl"><input readonly aria-label="Tautan"><button type="button">Salin</button></div></div>';
+ o.querySelector('p').textContent=it.judul;const ta=o.querySelector('.nw-cap');ta.value=full;ta.oninput=()=>{full=ta.value};
  const g=o.querySelector('.nw-sg');
  T.forEach(t=>{const b=document.createElement('button');b.type='button';b.innerHTML='<i style="background:'+t[1]+'">'+esc(t[2])+'</i><span>'+esc(t[0])+'</span>';b.onclick=()=>{t[3]();if(!/Salin|Unduh|Instagram|Aplikasi/.test(t[0]))x()};g.appendChild(b)});
  const inp=o.querySelector('input');inp.value=url;inp.onfocus=()=>inp.select();o.querySelector('.nw-shl button').onclick=()=>copyTxt(url,'Tautan disalin');
