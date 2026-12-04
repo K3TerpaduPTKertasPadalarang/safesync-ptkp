@@ -1262,6 +1262,8 @@
             return s; }
         function normExpRec(r){ if(r&&r.expDate) r.expDate=normExp(r.expDate); if(r&&!r.floor) r.floor=1; return r; }
         const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxqUmvno_IsO9PMKIA6DaRkvPtNs6TZ0vMGpfsFLjwtiLZwpmxEKYz0c-MYkmNu2pPlog/exec";
+        /* Alamat Cloudflare Worker untuk preview gambar saat berita/sosialisasi dibagikan ke chat (lihat share-worker.js). Contoh: "https://k3-share.NAMAANDA.workers.dev". Kosongkan = tautan biasa tanpa preview. */
+        const NW_SHARE_BASE = "";
         let currentUser = JSON.parse(localStorage.getItem('k3_current_user')) || null;
         let globalTemuanList = [];
         let globalAparList = [];
@@ -5774,7 +5776,7 @@ function nwToast(m,bad){const t=document.createElement('div');t.textContent=m;t.
 async function copyTxt(t,msg){
  try{await navigator.clipboard.writeText(t)}catch(e){const a=document.createElement('textarea');a.value=t;a.style.cssText='position:fixed;opacity:0';document.body.appendChild(a);a.select();try{document.execCommand('copy')}catch(x){}a.remove()}
  nwToast(msg||'Disalin')}
-const shareUrl=(kat,it)=>location.origin+location.pathname+'#nw='+kat+':'+encodeURIComponent(it.id);
+const shareUrl=(kat,it)=>NW_SHARE_BASE?String(NW_SHARE_BASE).replace(/\/+$/,'')+'/n/'+kat+'/'+encodeURIComponent(it.id)+'?v='+encodeURIComponent(it.ver||''):location.origin+location.pathname+'#nw='+kat+':'+encodeURIComponent(it.id);
 function shareText(kat,it){
  const d=String(it.desk||'').replace(/\s+/g,' ').trim(),dd=d.length>240?d.slice(0,237)+'…':d;
  return KAT[kat].t+': '+it.judul+(dd?'\n\n'+dd:'')+(okUrl(it.link)?'\n\nSumber: '+it.link:'')}
@@ -5793,15 +5795,17 @@ function openShare(kat){
  const igShare=async()=>{
   if(isImg&&navigator.share&&navigator.canShare){try{const f=await fileFor(it);if(navigator.canShare({files:[f]})){await navigator.share({files:[f],text:full});return}}catch(e){if(e&&e.name==='AbortError')return}}
   await copyTxt(full,'Teks disalin. Instagram tidak menyediakan tautan berbagi web: unggah materi secara manual lewat aplikasi Instagram.');go2('https://www.instagram.com/')};
+ if(isImg)getFile(it).catch(()=>{});
+ const fileShare=fb=>async()=>{if(isImg&&navigator.share&&navigator.canShare){try{const f=await fileFor(it);if(navigator.canShare({files:[f]})){await navigator.share({files:[f],text:full});return}}catch(e){if(e&&e.name==='AbortError')return}}fb()};
  const dl=async()=>{try{const f=await fileFor(it),a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}catch(e){nwToast('Materi tidak dapat diunduh.',1)}};
  const T=[
-  ['WhatsApp','#25D366','WA',()=>go2('https://wa.me/?text='+eu(full))],
+  ['WhatsApp','#25D366','WA',fileShare(()=>go2('https://wa.me/?text='+eu(full)))],
   ['Facebook','#1877F2','f',()=>go2('https://www.facebook.com/sharer/sharer.php?u='+eu(url)+'&quote='+eu(txt))],
   ['X / Twitter','#0f172a','X',()=>go2('https://twitter.com/intent/tweet?text='+eu(txt.length>200?txt.slice(0,197)+'…':txt)+'&url='+eu(url))],
   ['Instagram','#C13584','IG',igShare],
-  ['Telegram','#229ED9','TG',()=>go2('https://t.me/share/url?url='+eu(url)+'&text='+eu(txt))],
+  ['Telegram','#229ED9','TG',fileShare(()=>go2('https://t.me/share/url?url='+eu(url)+'&text='+eu(txt)))],
   ['LinkedIn','#0A66C2','in',()=>go2('https://www.linkedin.com/sharing/share-offsite/?url='+eu(url))],
-  ['Threads','#111827','@',()=>go2('https://www.threads.net/intent/post?text='+eu(full))],
+  ['Threads','#111827','@',fileShare(()=>go2('https://www.threads.net/intent/post?text='+eu(full)))],
   ['Gmail','#EA4335','M',()=>go2('https://mail.google.com/mail/?view=cm&fs=1&su='+eu(subj)+'&body='+eu(full))],
   ['Email lain','#475569','✉',()=>{location.href='mailto:?subject='+eu(subj)+'&body='+eu(full)}],
   ['Salin tautan','#64748b','🔗',()=>copyTxt(url,'Tautan disalin')],
@@ -5826,6 +5830,12 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const api=async o=>(await fetch(SCRIPT_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...o,token:localStorage.getItem('wpTok')||''})})).json();
 const isAdmin=()=>{try{return typeof currentUser!=='undefined'&&currentUser&&currentUser.role==='admin'}catch(e){return false}};
 function toast(m,bad){const t=document.createElement('div');t.textContent=m;t.style.cssText='position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:400;padding:10px 16px;border-radius:12px;color:#fff;font-size:13px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.3);background:'+(bad?'#b91c1c':'#15803d');document.body.appendChild(t);setTimeout(()=>t.remove(),3200)}
+/* gambar kecil 1200x630 (<±230 KB) khusus preview saat dibagikan; poster tegak tetap utuh (tidak terpotong) */
+function thumbOf(src){return new Promise(res=>{const im=new Image();im.onerror=()=>res('');im.onload=()=>{try{
+ const W=1200,H=630,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');x.fillStyle='#0f172a';x.fillRect(0,0,W,H);
+ try{const k0=Math.max(W/im.width,H/im.height);x.filter='blur(28px)';x.globalAlpha=.55;x.drawImage(im,(W-im.width*k0)/2,(H-im.height*k0)/2,im.width*k0,im.height*k0);x.filter='none';x.globalAlpha=1}catch(e){}
+ const k=Math.min(W/im.width,H/im.height),w=im.width*k,h=im.height*k;x.drawImage(im,(W-w)/2,(H-h)/2,w,h);
+ let q=.8,o=c.toDataURL('image/jpeg',q);while(o.length*.75>230000&&q>.35){q-=.1;o=c.toDataURL('image/jpeg',q)}res(o)}catch(e){res('')}};im.src=src})}
 function comp(file){return new Promise((res,rej)=>{const fr=new FileReader();fr.onerror=rej;fr.onload=()=>{const raw=fr.result,im=new Image();im.onerror=()=>res(raw);
  im.onload=()=>{try{const k=Math.min(1,1600/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);const o=c.toDataURL('image/jpeg',0.82);res(o.length<raw.length?o:raw)}catch(e){res(raw)}};im.src=raw};fr.readAsDataURL(file)})}
 const raw64=f=>new Promise((res,rej)=>{const fr=new FileReader();fr.onerror=rej;fr.onload=()=>res(fr.result);fr.readAsDataURL(f)});
@@ -5839,10 +5849,17 @@ function rows(){
  return l.map(x=>{const per=(x.mulai||x.sampai)?(x.mulai||'…')+' s.d. '+(x.sampai||'…'):'Tanpa batas waktu';
   const st=x.status==='DRAF'?'<span class="px-2 py-0.5 rounded-full bg-slate-200 text-slate-600 text-[10px] font-bold">DRAF</span>':(x.live?'<span class="px-2 py-0.5 rounded-full bg-green-100 text-green-700 text-[10px] font-bold">TAYANG</span>':'<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 text-[10px] font-bold">DI LUAR MASA TAYANG</span>');
   return '<div class="flex flex-wrap items-center justify-between gap-2 border border-slate-200 rounded-xl px-3 py-2.5 bg-white"><div class="min-w-0 flex-1"><p class="text-sm font-bold text-slate-800 truncate">'+(x.pin?'📌 ':'')+esc(x.judul)+'</p>'
-   +'<p class="text-[11px] text-slate-500 mt-0.5">'+KN[x.kat]+' · '+ic(x.mime)+(x.kb?' ('+sz(x.kb)+')':'')+' · '+esc(per)+(x.link?' · 🔗 ada link':'')+'</p></div>'
+   +'<p class="text-[11px] text-slate-500 mt-0.5">'+KN[x.kat]+' · '+ic(x.mime)+(x.kb?' ('+sz(x.kb)+')':'')+' · '+esc(per)+(x.link?' · 🔗 ada link':'')+(/^image/.test(x.mime||'')?(x.thumb?' · 🖼️ preview siap':' · ⚠️ belum ada preview'):'')+'</p></div>'
    +'<div class="flex items-center gap-1.5 shrink-0">'+st+'<button type="button" data-e="'+esc(x.id)+'" class="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 text-xs font-semibold">Ubah</button><button type="button" data-d="'+esc(x.id)+'" class="px-2.5 py-1 rounded-lg bg-red-50 text-red-700 text-xs font-semibold">Hapus</button></div></div>'}).join('')
 }
-function paintList(){const b=$('nwaL');if(b)b.innerHTML=rows();document.querySelectorAll('#nwAdm [data-f]').forEach(t=>{const on=t.dataset.f===FL;t.className='px-3 py-1 rounded-full text-xs font-semibold '+(on?'bg-red-700 text-white':'bg-slate-100 text-slate-600')})}
+async function fillThumbs(btn){
+ const todo=L.filter(x=>/^image/.test(x.mime||'')&&!x.thumb);if(!todo.length)return;btn.disabled=true;let ok=0;
+ for(let i=0;i<todo.length;i++){btn.textContent='Memproses '+(i+1)+' / '+todo.length+'…';
+  try{const f=await api({action:'wpNewsFile',id:todo[i].id});if(!f.ok)continue;const t=await thumbOf(f.data);if(!t)continue;const r=await api({action:'wpNewsThumb',id:todo[i].id,thumb:t});if(r.ok)ok++}catch(e){}}
+ toast(ok+' preview dibuat.',ok?0:1);await reload()}
+function paintList(){const b=$('nwaL');if(b)b.innerHTML=rows();
+ const tb=$('nwaTh');if(tb){const n=L.filter(x=>/^image/.test(x.mime||'')&&!x.thumb).length;tb.hidden=!n||!(typeof NW_SHARE_BASE==='string'&&NW_SHARE_BASE);
+  if(!tb.hidden)tb.innerHTML='<button type="button" id="nwaThB" class="px-3 py-2 rounded-lg bg-amber-100 text-amber-800 text-xs font-bold">🖼️ Buat preview berbagi untuk '+n+' foto lama</button>'}document.querySelectorAll('#nwAdm [data-f]').forEach(t=>{const on=t.dataset.f===FL;t.className='px-3 py-1 rounded-full text-xs font-semibold '+(on?'bg-red-700 text-white':'bg-slate-100 text-slate-600')})}
 async function reload(){const b=$('nwaL');if(b&&!L.length)b.innerHTML='<p class="text-xs text-slate-400 text-center py-6">Memuat…</p>';
  try{const r=await api({action:'wpNewsList'});if(!r.ok){toast(r.msg||'Gagal memuat.',1);return}L=r.list||[];paintList()}catch(e){toast('Tidak dapat terhubung ke server.',1)}}
 function resetForm(){EDIT='';const f=$('nwaF');if(!f)return;f.reset();$('nwaT').textContent='➕ Tambah baru';$('nwaCur').textContent='';$('nwaCancel').hidden=true}
@@ -5856,7 +5873,7 @@ async function submit(e){e.preventDefault();const f=e.target,btn=$('nwaSave');
  try{
   if(file){
    if(file.type==='application/pdf'){if(file.size>6*1024*1024){toast('Ukuran PDF maksimal 6 MB.',1);return}item.data=await raw64(file)}
-   else if(/^image\//.test(file.type)){item.data=await comp(file)}
+   else if(/^image\//.test(file.type)){item.data=await comp(file);item.thumb=await thumbOf(item.data)}
    else{toast('File harus foto (JPG/PNG) atau PDF.',1);return}
    item.nama=file.name}
   btn.textContent='Menyimpan…';
@@ -5882,11 +5899,12 @@ function open(){
  +'<div class="grid sm:grid-cols-2 gap-3"><label class="text-xs font-semibold text-slate-600">Tayang mulai (opsional)<input name="mulai" type="date" class="'+inp+'"></label><label class="text-xs font-semibold text-slate-600">Tayang sampai (opsional)<input name="sampai" type="date" class="'+inp+'"></label></div>'
  +'<label class="flex items-center gap-2 text-xs font-semibold text-slate-700"><input name="pin" type="checkbox"> 📌 Sematkan (tampil paling awal)</label>'
  +'<div class="flex gap-2"><button id="nwaSave" type="submit" class="bg-red-700 hover:bg-red-800 text-white px-4 py-2 rounded-lg text-sm font-bold">Simpan</button><button id="nwaCancel" type="button" hidden class="bg-slate-200 text-slate-700 px-4 py-2 rounded-lg text-sm font-semibold">Batal ubah</button></div></form>'
- +'<div><div class="flex gap-1.5 mb-3"><button type="button" data-f="all">Semua</button><button type="button" data-f="berita">Berita K3</button><button type="button" data-f="sosialisasi">Sosialisasi K3</button></div><div id="nwaL" class="space-y-2"></div></div></div></div>';
+ +'<div><div class="flex gap-1.5 mb-3"><button type="button" data-f="all">Semua</button><button type="button" data-f="berita">Berita K3</button><button type="button" data-f="sosialisasi">Sosialisasi K3</button></div><div id="nwaTh" class="mb-3" hidden></div><div id="nwaL" class="space-y-2"></div></div></div></div>';
  document.body.appendChild(o);
  $('nwaX').onclick=()=>{o.hidden=true};
  $('nwaF').onsubmit=submit;$('nwaCancel').onclick=resetForm;
  o.addEventListener('click',e=>{
+  const tbn=e.target.closest('#nwaThB');if(tbn){fillThumbs(tbn);return}
   const fb=e.target.closest('[data-f]');if(fb){FL=fb.dataset.f;paintList();return}
   const eb=e.target.closest('[data-e]');if(eb){const x=L.find(v=>v.id===eb.dataset.e);if(x)fillForm(x);return}
   const db=e.target.closest('[data-d]');if(db){const x=L.find(v=>v.id===db.dataset.d);if(!x||!confirm('Hapus "'+x.judul+'"? File juga akan dihapus.'))return;
