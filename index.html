@@ -5792,14 +5792,14 @@ function openShare(kat){
  const subj=KAT[kat].t.replace(/^[^\wA-Za-z]+/,'')+': '+it.judul,go2=u=>window.open(u,'_blank','noopener,noreferrer');
  const isImg=/^image\//.test(it.mime||'');
  const nativeShare=async()=>{try{const data={title:it.judul,text:full};
-   if(it.mime){const f=await fileFor(it);if(navigator.canShare&&navigator.canShare({files:[f]}))data.files=[f]}
+   if(it.mime){const f=await fileFor(it);if(navigator.canShare&&navigator.canShare({files:[f]})){try{navigator.clipboard.writeText(full)}catch(e){}data.files=[f];delete data.text;delete data.title;setTimeout(()=>nwToast('Keterangan sudah disalin. Tempel (paste) di kolom pesan.'),400)}}
    if(!data.files){data.text=txt;data.url=url}
    await navigator.share(data)}catch(e){if(!e||e.name!=='AbortError')nwToast('Menu berbagi tidak dapat dibuka di perangkat ini.',1)}};
  const igShare=async()=>{
   if(isImg&&navigator.share&&navigator.canShare){try{const f=await fileFor(it);if(navigator.canShare({files:[f]})){await navigator.share({files:[f],text:full});return}}catch(e){if(e&&e.name==='AbortError')return}}
   await copyTxt(full,'Teks disalin. Instagram tidak menyediakan tautan berbagi web: unggah materi secara manual lewat aplikasi Instagram.');go2('https://www.instagram.com/')};
  if(isImg)getFile(it).catch(()=>{});
- const fileShare=fb=>async()=>{if(isImg&&navigator.share&&navigator.canShare){try{try{navigator.clipboard.writeText(full)}catch(e){}const f=await fileFor(it);if(navigator.canShare({files:[f]})){await navigator.share({files:[f],text:full});nwToast('Keterangan sudah disalin. Bila kolom pesan kosong, tempel dengan Ctrl+V (HP: tahan lalu Tempel).');return}}catch(e){if(e&&e.name==='AbortError')return}}fb()};
+ const fileShare=fb=>async()=>{if(isImg&&navigator.share&&navigator.canShare){try{try{navigator.clipboard.writeText(full)}catch(e){}const f=await fileFor(it);if(navigator.canShare({files:[f]})){await navigator.share({files:[f]});nwToast('Keterangan sudah disalin. Bila kolom pesan kosong, tempel dengan Ctrl+V (HP: tahan lalu Tempel).');return}}catch(e){if(e&&e.name==='AbortError')return}}fb()};
  const dl=async()=>{try{const f=await fileFor(it),a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}catch(e){nwToast('Materi tidak dapat diunduh.',1)}};
  const T=[
   ['WhatsApp','#25D366','WA',fileShare(()=>go2('https://wa.me/?text='+eu(full)))],
