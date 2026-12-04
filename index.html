@@ -5783,9 +5783,12 @@ function shareText(kat,it){
 const EXT={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','application/pdf':'pdf'};
 async function fileFor(it){const f=await getFile(it),nm=(it.judul||'materi-k3').replace(/[^\w\- ]+/g,'').trim().replace(/\s+/g,'_').slice(0,60)||'materi-k3';
  return new File([toBytes(f.data)],nm+'.'+(EXT[f.mime]||'bin'),{type:f.mime})}
+function captionOf(kat,it,url){
+ const d=String(it.desk||'').replace(/[ \t]+/g,' ').trim();
+ return KAT[kat].t+': '+it.judul+(d?'\n\n'+d:'')+(okUrl(it.link)?'\n\n🔗 Sumber: '+it.link:'')+'\n\n📲 Baca berita dan sosialisasi K3 lainnya di Portal K3 Terpadu PT Kertas Padalarang:\n'+url}
 function openShare(kat){
  const st=S[kat],it=st.items[st.i];if(!it)return;
- const url=shareUrl(kat,it),txt=shareText(kat,it),full=txt+'\n\nBuka di Portal K3 Terpadu PT Kertas Padalarang:\n'+url,eu=encodeURIComponent;
+ const url=shareUrl(kat,it),txt=shareText(kat,it),full=captionOf(kat,it,url),eu=encodeURIComponent;
  const subj=KAT[kat].t.replace(/^[^\wA-Za-z]+/,'')+': '+it.judul,go2=u=>window.open(u,'_blank','noopener,noreferrer');
  const isImg=/^image\//.test(it.mime||'');
  const nativeShare=async()=>{try{const data={title:it.judul,text:full};
@@ -5796,7 +5799,7 @@ function openShare(kat){
   if(isImg&&navigator.share&&navigator.canShare){try{const f=await fileFor(it);if(navigator.canShare({files:[f]})){await navigator.share({files:[f],text:full});return}}catch(e){if(e&&e.name==='AbortError')return}}
   await copyTxt(full,'Teks disalin. Instagram tidak menyediakan tautan berbagi web: unggah materi secara manual lewat aplikasi Instagram.');go2('https://www.instagram.com/')};
  if(isImg)getFile(it).catch(()=>{});
- const fileShare=fb=>async()=>{if(isImg&&navigator.share&&navigator.canShare){try{const f=await fileFor(it);if(navigator.canShare({files:[f]})){await navigator.share({files:[f],text:full});return}}catch(e){if(e&&e.name==='AbortError')return}}fb()};
+ const fileShare=fb=>async()=>{if(isImg&&navigator.share&&navigator.canShare){try{try{navigator.clipboard.writeText(full)}catch(e){}const f=await fileFor(it);if(navigator.canShare({files:[f]})){await navigator.share({files:[f],text:full});nwToast('Keterangan juga sudah disalin. Bila kolom chat kosong, tempel (paste) di sana.');return}}catch(e){if(e&&e.name==='AbortError')return}}fb()};
  const dl=async()=>{try{const f=await fileFor(it),a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}catch(e){nwToast('Materi tidak dapat diunduh.',1)}};
  const T=[
   ['WhatsApp','#25D366','WA',fileShare(()=>go2('https://wa.me/?text='+eu(full)))],
