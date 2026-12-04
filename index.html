@@ -74,6 +74,14 @@
 .nw-chip.on{background:#b91c1c;border-color:#b91c1c;color:#fff}
         .pub-dot{width:8px;height:8px;border-radius:9999px;background:#cbd5e1;transition:all .3s;border:0;cursor:pointer}.pub-dot.on{width:22px;background:#b91c1c}
         .pj-flash{animation:pjf 3s ease-out}@keyframes pjf{0%{background:#bbf7d0}100%{background:transparent}}
+    /* [PERBAIKAN] Input tanggal/waktu tidak melebar keluar kotak di HP (iOS/Android) */
+    input[type="date"], input[type="datetime-local"], input[type="month"], input[type="time"] {
+        -webkit-appearance: none; appearance: none; display: block;
+        width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; min-height: 2.75rem; text-align: center;
+    }
+    input[type="date"]::-webkit-date-and-time-value, input[type="datetime-local"]::-webkit-date-and-time-value,
+    input[type="month"]::-webkit-date-and-time-value { text-align: center; min-height: 1.2em; margin: 0 auto; }
+    form .grid > *, form > div { min-width: 0; }
     </style>
 </head>
 <body class="bg-white font-sans min-h-screen pb-12">
@@ -1280,7 +1288,7 @@
             }
 
             await initQrListStorage();
-            initBackupQrListStorage();
+            await initBackupQrListStorage();
             initStatusYearOptions();
             await fetchAparDataAndRenderMaps();
 
@@ -1447,17 +1455,45 @@
             } catch(e) {}
         }
 
-        function initBackupQrListStorage() {
-            let saved = localStorage.getItem('k3_backup_qr_list_v1');
-            if(saved) {
-                backupQrList = JSON.parse(saved);
-            } else {
-                backupQrList = [
-                    { id: 1, code: "CAD-001", location: "Gudang K3LH Utama", type: "Dry Chemical Powder", capacity: "6", pressureType: "Manometer", expDate: "Desember 2029" },
-                    { id: 2, code: "CAD-002", location: "Gudang Logistik Cadangan", type: "CO2", capacity: "9", pressureType: "Manometer", expDate: "Oktober 2029" }
-                ];
-                localStorage.setItem('k3_backup_qr_list_v1', JSON.stringify(backupQrList));
+        async function initBackupQrListStorage() {
+            let local = null;
+            try { local = JSON.parse(localStorage.getItem('k3_backup_qr_list_v1') || 'null'); } catch (e) {}
+            try {
+                const r = await fetch(SCRIPT_URL + '?action=cadanganApar&_=' + Date.now());
+                const j = await r.json();
+                if (j && j.exists) {
+                    backupQrList = j.records || [];
+                    localStorage.setItem('k3_backup_qr_list_v1', JSON.stringify(backupQrList));
+                    return;
+                }
+            } catch (e) {
+                if (Array.isArray(local)) { backupQrList = local; return; }
             }
+            // Server belum menyimpan data cadangan: pakai data perangkat ini (migrasi sekali oleh admin)
+            if (Array.isArray(local) && local.length) {
+                backupQrList = local;
+                if (typeof currentUser !== 'undefined' && currentUser && currentUser.role === 'admin') saveBackupAparToServer();
+            } else {
+                backupQrList = [];
+            }
+        }
+
+        // Simpan daftar APAR cadangan ke server (Google Sheets) lalu pastikan benar-benar tersimpan
+        async function saveBackupAparToServer() {
+            try { localStorage.setItem('k3_backup_qr_list_v1', JSON.stringify(backupQrList)); } catch (e) {}
+            const want = JSON.stringify(backupQrList.map(b => String(b.code)));
+            try {
+                await fetch(SCRIPT_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify({ action: 'saveCadanganApar', list: backupQrList }) });
+            } catch (e) { return false; }
+            for (let i = 0; i < 6; i++) {
+                await new Promise(r => setTimeout(r, 1300));
+                try {
+                    const j = await (await fetch(SCRIPT_URL + '?action=cadanganApar&_=' + Date.now())).json();
+                    if (j && j.exists && JSON.stringify((j.records || []).map(b => String(b.code))) === want) return true;
+                } catch (e) {}
+            }
+            return false;
         }
 
         function autoFillAparByCode(scannedCode) {
@@ -2049,7 +2085,7 @@
 
         function closeBackupModal() { document.getElementById('editBackupModal').classList.add('hidden'); }
 
-        function saveBackupAparData() {
+        async function saveBackupAparData() {
             const editIndex = parseInt(document.getElementById('editBackupIndex').value);
             const code = document.getElementById('modalBackupCodeText').value.trim();
             const location = document.getElementById('modalBackupLocText').value.trim();
@@ -2072,17 +2108,17 @@
                     backupQrList[editIndex].expDate = expDate;
                 }
             }
-            localStorage.setItem('k3_backup_qr_list_v1', JSON.stringify(backupQrList));
             closeBackupModal();
             renderBackupAparProfileTable(backupQrList);
-            alert("Berhasil disimpan!");
+            const okSave = await saveBackupAparToServer();
+            alert(okSave ? "Berhasil disimpan dan terkonfirmasi di server!" : "Tersimpan di perangkat ini, tetapi BELUM terkonfirmasi di server. Periksa koneksi lalu simpan ulang.");
         }
 
         function deleteBackupApar(index) {
             if(confirm(`Hapus APAR Cadangan "${backupQrList[index].code}"?`)) {
                 backupQrList.splice(index, 1);
-                localStorage.setItem('k3_backup_qr_list_v1', JSON.stringify(backupQrList));
                 renderBackupAparProfileTable(backupQrList);
+                saveBackupAparToServer().then(ok => { if (!ok) alert('Penghapusan belum terkonfirmasi di server. Periksa koneksi lalu coba lagi.'); });
             }
         }
 
@@ -2385,7 +2421,7 @@
             if (!/^image\//.test(file.type)) return alert('File harus berupa foto (JPG/PNG/WEBP).');
             const old = box.innerHTML; box.innerHTML = '<span style="font-size:11px">⏳</span>';
             try {
-                const full = await afShrink(file, 1280, 0.82), th = await afShrink(file, 160, 0.7);
+                const full = await afShrink(file, 800, 0.6), th = await afShrink(file, 160, 0.7);
                 const r = await (await fetch(SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
                     body: JSON.stringify({ action: 'wpAparFotoSet', token: afTok(), code: code, image: full.split(',')[1], thumb: th.split(',')[1] }) })).json();
                 if (!r || !r.ok) throw new Error((r && r.msg) || 'Gagal mengunggah foto.');
@@ -2934,10 +2970,17 @@
                     im.onerror = () => res(raw);
                     im.onload = () => {
                         try {
-                            const k = Math.min(1, 1100 / Math.max(im.width, im.height)), c = document.createElement('canvas');
-                            c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
-                            const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
-                            const out = c.toDataURL('image/jpeg', 0.7);
+                            // Foto dikecilkan agresif: bertahap turunkan dimensi & kualitas sampai <= ~47.000 karakter
+                            // (aman untuk batas 50.000 karakter per sel Google Sheets, ringan untuk memori & kuota)
+                            const BUDGET = 47000, dims = [720, 640, 560, 480, 420, 360, 300], qs = [0.6, 0.5, 0.42, 0.35];
+                            let out = '';
+                            outer:
+                            for (const dm of dims) {
+                                const k = Math.min(1, dm / Math.max(im.width, im.height)), c = document.createElement('canvas');
+                                c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k));
+                                const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
+                                for (const q of qs) { out = c.toDataURL('image/jpeg', q); if (out.length <= BUDGET) break outer; }
+                            }
                             res(out.length < raw.length ? out : raw);
                         } catch (e) { res(raw); }
                     };
@@ -3071,16 +3114,26 @@
             try { localStorage.setItem(APAR_PARAF_KEY, JSON.stringify(m)); } catch (e) {}
         }
 
+        function aparIsDark() { return document.documentElement.classList.contains('k3-dark'); }
+        function aparInk() { return aparIsDark() ? '#f1f5f9' : '#0f172a'; }
         function aparPadSetup() {
             const c = document.getElementById('parafPad');
             if (!c || aparPadReady) return;
             aparPadReady = true;
             const x = c.getContext('2d');
-            x.lineWidth = 2.6; x.lineCap = 'round'; x.lineJoin = 'round'; x.strokeStyle = '#0f172a';
+            x.lineWidth = 2.6; x.lineCap = 'round'; x.lineJoin = 'round'; x.strokeStyle = aparInk();
+            // saat mode terang/gelap diganti, warna goresan yang sudah tergambar ikut disesuaikan
+            let lastDark = aparIsDark();
+            new MutationObserver(() => {
+                if (aparIsDark() === lastDark) return;
+                lastDark = aparIsDark();
+                x.save(); x.globalCompositeOperation = 'source-in'; x.fillStyle = aparInk(); x.fillRect(0, 0, c.width, c.height); x.restore();
+                x.strokeStyle = aparInk();
+            }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
             let drawing = false, lx = 0, ly = 0;
             const pos = e => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) * c.width / r.width, (e.clientY - r.top) * c.height / r.height]; };
             c.addEventListener('pointerdown', e => {
-                drawing = true; c.setPointerCapture(e.pointerId);
+                drawing = true; c.setPointerCapture(e.pointerId); x.strokeStyle = aparInk();
                 [lx, ly] = pos(e); x.beginPath(); x.moveTo(lx, ly); x.lineTo(lx + 0.01, ly + 0.01); x.stroke();
                 e.preventDefault();
             });
@@ -3152,14 +3205,46 @@
             if (aparPadLen < 20) { alert('Paraf pemeriksa wajib diisi. Gambar paraf manual atau centang pilihan pakai paraf sebelumnya.'); return null; }
             const c = document.getElementById('parafPad'), o = document.createElement('canvas');
             o.width = 320; o.height = 128;
-            o.getContext('2d').drawImage(c, 0, 0, o.width, o.height);
+            const ox = o.getContext('2d');
+            ox.drawImage(c, 0, 0, o.width, o.height);
+            // paraf selalu disimpan bertinta gelap (agar terbaca di kertas/cetak), apa pun mode layar saat menggambar
+            ox.globalCompositeOperation = 'source-in'; ox.fillStyle = '#0f172a'; ox.fillRect(0, 0, o.width, o.height);
+            ox.globalCompositeOperation = 'source-over';
             const img = o.toDataURL('image/png');
             if (img.length > 45000) { alert('Paraf terlalu besar. Hapus lalu gambar ulang dengan lebih sederhana.'); return null; }
             return { img: img, reused: false };
         }
 
+        // [PERBAIKAN] Kirim data APAR lalu pastikan server benar-benar menambah baris baru (tanda 'sig' berubah)
+        async function aparSigNow() {
+            try { const j = await (await fetch(SCRIPT_URL + '?action=sig&_=' + Date.now())).json(); return (j && j.a) || ''; } catch (e) { return null; }
+        }
+        async function aparPostConfirm(payload) {
+            const before = await aparSigNow();
+            if (before === null) return { ok: false, offline: true };
+            try {
+                await fetch(SCRIPT_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload) });
+            } catch (e) { return { ok: false }; }
+            for (let i = 0; i < 10; i++) {
+                await new Promise(r => setTimeout(r, 1500));
+                const now = await aparSigNow();
+                if (now !== null && now !== before) return { ok: true };
+            }
+            return { ok: false };
+        }
+        function aparFindMaster(code) {
+            const c = String(code || '').trim().toLowerCase();
+            if (!c) return null;
+            return (qrList || []).concat(backupQrList || []).find(q => String(q.code).trim().toLowerCase() === c) || null;
+        }
+
         async function handleAparSubmit(event) {
             event.preventDefault();
+            const masterHit = aparFindMaster(document.getElementById('code').value);
+            if (!masterHit) {
+                alert('Kode APAR "' + document.getElementById('code').value.trim() + '" belum terdaftar pada data master. Periksa penulisan kode atau scan QR pada APAR. Jika APAR baru, minta Admin K3LH menambahkannya di Profil & QR.');
+                return;
+            }
             const parafRes = aparParafResolve();
             if (!parafRes) return;
             const btn = document.getElementById('submitBtn');
@@ -3180,7 +3265,7 @@
 
                 const payload = {
                     action: "apar",
-                    code: document.getElementById('code').value,
+                    code: masterHit.code,
                     location: document.getElementById('location').value,
                     type: document.getElementById('type').value,
                     capacity: document.getElementById('capacity').value,
@@ -3203,8 +3288,15 @@
                 };
                 if (!parafRes.reused) aparParafStore(parafRes.img);
 
-                fetch(SCRIPT_URL, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(payload) });
-                alert("Data Inspeksi APAR berhasil dikirim ke server!");
+                btn.textContent = "Memastikan tersimpan...";
+                const sendRes = await aparPostConfirm(payload);
+                if (!sendRes.ok) {
+                    alert(sendRes.offline
+                        ? "Tidak dapat terhubung ke server. Data pada formulir TIDAK dihapus. Periksa sinyal lalu tekan Kirim & Simpan lagi."
+                        : "Pengiriman BELUM terkonfirmasi oleh server. Data pada formulir TIDAK dihapus. Periksa sinyal lalu tekan Kirim & Simpan lagi. (Jika di tab Status Cek APAR ini sudah berstatus Sudah Dicek, tidak perlu kirim ulang.)");
+                    return;
+                }
+                alert("Data Inspeksi APAR berhasil dikirim dan terkonfirmasi di server!");
                 document.getElementById('aparFormElem').reset();
                 clearPhotoSelection();
                 aparParafClear();
@@ -3336,24 +3428,16 @@
             const todayFormatted = formatDateIndo(now);
 
             const threeYearsAgoTime = new Date().setFullYear(now.getFullYear() - 3);
-            let filteredByRetention = rawRecords.filter(r => {
-                let checkDateStr = r[0] || '';
-                let d = new Date(checkDateStr);
-                if (isNaN(d.getTime())) return true;
-                return d.getTime() >= threeYearsAgoTime;
-            });
-
-            let latestMap = new Map();
-            filteredByRetention.forEach((r, origIdx) => {
-                let code = r[1] ? String(r[1]).trim().toLowerCase() : "";
-                if (code) {
-                    latestMap.set(code, { record: r, originalIndex: origIdx });
-                }
-            });
-
+            // [PERBAIKAN] Kandidat = semua catatan dalam masa simpan (belum dideduplikasi).
+            // Periode (bulan/semester) difilter DULU, baru diambil catatan terbaru per kode APAR di dalam periode itu,
+            // sehingga rekap bulan lalu tidak berkurang saat APAR sudah dicek lagi di bulan berikutnya.
             let dedupedRecords = [];
-            latestMap.forEach(val => {
-                dedupedRecords.push(val);
+            rawRecords.forEach((r, origIdx) => {
+                if (!r || String(r[0]).trim() === 'Waktu Input') return;
+                if (!(r[1] && String(r[1]).trim())) return;
+                let d = new Date(r[0] || '');
+                if (!isNaN(d.getTime()) && d.getTime() < threeYearsAgoTime) return;
+                dedupedRecords.push({ record: r, originalIndex: origIdx });
             });
 
             const mode = document.getElementById('filterMode').value;
@@ -3399,6 +3483,11 @@
                 titleText = `LAPORAN REKAPITULASI APAR SEMESTER ${semVal} TAHUN ${semYear}`;
             }
 
+            {
+                const lm = new Map();
+                finalRecords.forEach(it => lm.set(String(it.record[1]).trim().toLowerCase(), it));
+                finalRecords = Array.from(lm.values());
+            }
             document.getElementById('reportTitleHeader').textContent = titleText;
             if(document.getElementById('reportDate')) document.getElementById('reportDate').textContent = `Dicetak: ${todayFormatted}`;
 
@@ -3481,16 +3570,18 @@
         async function handleManualAddAparSubmit(event) {
             event.preventDefault();
             const btn = document.getElementById('submitManualAddBtn');
+            const mHit = aparFindMaster(document.getElementById('manualCode').value);
+            if (!mHit) { alert('Kode APAR belum terdaftar pada data master. Pilih kode yang terdaftar (atau tambahkan dulu di Master Profil).'); return; }
             btn.disabled = true; btn.textContent = "Menyimpan...";
             try {
                 const payload = {
                     action: "apar",
-                    code: document.getElementById('manualCode').value,
-                    location: document.getElementById('manualLocation').value,
-                    type: "Dry Chemical Powder",
-                    capacity: "6",
-                    pressureType: "Manometer",
-                    expDate: "Desember 2028",
+                    code: mHit.code,
+                    location: mHit.location || document.getElementById('manualLocation').value,
+                    type: mHit.type,
+                    capacity: mHit.capacity,
+                    pressureType: mHit.pressureType || "Manometer",
+                    expDate: normExp(mHit.expDate),
                     pressure: "Normal",
                     pin: "Terpasang & Tersegel",
                     hose: "Bagus / Tidak Retak",
@@ -3506,8 +3597,9 @@
                     photoBase64: ""
                 };
 
-                fetch(SCRIPT_URL, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(payload) });
-                alert("Data berhasil ditambahkan secara manual!");
+                const mRes = await aparPostConfirm(payload);
+                if (!mRes.ok) { alert(mRes.offline ? "Tidak dapat terhubung ke server. Data belum tersimpan." : "Penambahan BELUM terkonfirmasi oleh server. Periksa rekap sebelum mengulang agar tidak ganda."); return; }
+                alert("Data berhasil ditambahkan secara manual dan terkonfirmasi di server!");
                 closeManualAddAparModal();
                 setTimeout(() => loadReportData(true), 1200);
             } catch(e) { alert("Gagal menambahkan data."); }
@@ -3680,8 +3772,9 @@
                         photoBase64: photoBase64
                     };
 
-                    fetch(SCRIPT_URL, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(payload) });
-                    alert("Evaluasi dan update berhasil disimpan sebagai baris baru!");
+                    const eRes = await aparPostConfirm(payload);
+                    if (!eRes.ok) { alert(eRes.offline ? "Tidak dapat terhubung ke server. Perubahan belum tersimpan." : "Perubahan BELUM terkonfirmasi oleh server. Muat ulang rekap sebelum mengulang agar tidak ganda."); return; }
+                    alert("Evaluasi dan update berhasil disimpan sebagai baris baru dan terkonfirmasi!");
                     closeEditModal();
                     setTimeout(() => loadReportData(true), 1500);
                     fetchAparDataAndRenderMaps();
@@ -3776,7 +3869,7 @@ const A=SCRIPT_URL,$=id=>document.getElementById(id);
 const DEPTS=['Departemen Pemasaran','Akuntansi','SDM','Keuangan','Dafasum','TKPRSMT','SPPS','Risbang','Labdalitas','K3LH','SPI','PPPP','Produksi','Teknik'];
 const deptVal=()=>$('pjTipe').value==='Vendor'?$('pjDept').value.trim():$('pjDeptSel').value;
 window.pjTipeCh=()=>{const v=$('pjTipe').value==='Vendor';$('pjDeptSel').classList.toggle('hidden',v);$('pjDeptSel').required=!v;$('pjDept').classList.toggle('hidden',!v);$('pjDept').required=v};
-const _f=window.fetch;window.fetch=function(u,o){try{if(o&&typeof o.body==='string'&&/"action":"(saveMasterApar|deleteAparByUniqueKey)"/.test(o.body)){if(o.body.indexOf('"saveMasterApar"')>0)window.masterHold=Date.now()+25000;const b=JSON.parse(o.body);b.token=localStorage.getItem('wpTok')||'';o=Object.assign({},o,{body:JSON.stringify(b)})}}catch(e){}return _f.apply(this,arguments)};
+const _f=window.fetch;window.fetch=function(u,o){try{if(o&&typeof o.body==='string'&&/"action":"(saveMasterApar|saveCadanganApar|deleteAparByUniqueKey)"/.test(o.body)){if(o.body.indexOf('"saveMasterApar"')>0)window.masterHold=Date.now()+25000;const b=JSON.parse(o.body);b.token=localStorage.getItem('wpTok')||'';o=Object.assign({},o,{body:JSON.stringify(b)})}}catch(e){}return _f.apply(this,arguments)};
 let S={master:[],loans:[],topAll:[],topMonth:[],stats:{}},topMode='topMonth',flash='',dirty=false,shellRole='',shellUser='',
     mine=[];
 const pjU=()=>String((currentUser&&currentUser.username)||'').toLowerCase(),pjWhoKey=()=>'pjWho:'+pjU(),pjMineKey=()=>'pjMine:'+pjU();
