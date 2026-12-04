@@ -6,6 +6,9 @@
     <meta name="referrer" content="no-referrer">
     <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=5">
     <title>PORTAL K3 TERPADU - PT KERTAS PADALARANG</title>
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="Portal K3 Terpadu - PT Kertas Padalarang">
+    <meta property="og:description" content="Berita dan sosialisasi Keselamatan dan Kesehatan Kerja (K3) PT Kertas Padalarang.">
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Library QR Code Scanner & Generator -->
@@ -55,6 +58,19 @@
 .nw-auto{font-size:10px;font-weight:700;background:#fff;color:#b91c1c;border:0;border-radius:9999px;padding:3px 10px;cursor:pointer}
 .nw-ttl{padding:10px 14px 2px;display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
 .nw-ttl b{font-size:14px;color:#0f172a;line-height:1.3;display:block}.nw-ttl small{display:block;font-size:10px;color:#64748b;font-weight:600;margin-top:2px}
+.nw-act{flex-shrink:0;display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;align-items:center}
+.nw-share{font-size:11px;font-weight:700;color:#fff;background:#b91c1c;border:0;border-radius:9999px;padding:5px 11px;cursor:pointer;white-space:nowrap}
+.nw-share:hover{background:#991b1b}
+.nw-shm{background:rgba(15,23,42,.6);display:flex;align-items:flex-end;justify-content:center}
+.nw-sh{background:#fff;width:100%;max-width:440px;border-radius:20px 20px 0 0;padding:14px 16px 18px;max-height:88vh;overflow:auto;box-shadow:0 -10px 40px rgba(0,0,0,.3)}
+@media(min-width:640px){.nw-shm{align-items:center}.nw-sh{border-radius:20px}}
+.nw-sh h4{margin:0;font-size:15px;font-weight:800;color:#0f172a}.nw-sh p{margin:2px 0 0;font-size:11px;color:#64748b;line-height:1.35}
+.nw-sg{display:grid;grid-template-columns:repeat(4,1fr);gap:14px 6px;margin-top:14px}
+.nw-sg button{background:none;border:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:5px;font-size:10px;font-weight:600;color:#334155;padding:0;line-height:1.2;text-align:center}
+.nw-sg i{width:46px;height:46px;border-radius:9999px;display:flex;align-items:center;justify-content:center;color:#fff;font-style:normal;font-weight:800;font-size:14px;box-shadow:0 2px 6px rgba(0,0,0,.18)}
+.nw-sg button:active i{transform:scale(.92)}
+.nw-shl{display:flex;gap:6px;margin-top:14px}.nw-shl input{flex:1;min-width:0;font-size:11px;border:1px solid #cbd5e1;border-radius:10px;padding:7px 9px;background:#f8fafc;color:#334155}
+.nw-shl button{font-size:11px;font-weight:700;background:#0f172a;color:#fff;border:0;border-radius:10px;padding:0 12px;cursor:pointer}
 .nw-src{flex-shrink:0;font-size:11px;font-weight:700;color:#b91c1c;border:1px solid #fecaca;background:#fef2f2;border-radius:9999px;padding:4px 10px;text-decoration:none;white-space:nowrap}
 .nw-view{position:relative;margin:8px 14px;height:clamp(300px,58vh,600px);border-radius:12px;background:#f1f5f9;overflow:hidden;touch-action:pan-y}
 .nw-view img{width:100%;height:100%;object-fit:contain;display:block}
@@ -5657,7 +5673,7 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const KAT={berita:{t:'📰 Berita K3',kosong:'Belum ada berita K3 saat ini.'},sosialisasi:{t:'📢 Sosialisasi K3',kosong:'Belum ada materi sosialisasi K3 saat ini.'}};
 const KS=['berita','sosialisasi'];
 const S={berita:{items:[],i:0,pin:false,idle:0,tok:0,blob:''},sosialisasi:{items:[],i:0,pin:false,idle:0,tok:0,blob:''}};
-let sig=null;
+let sig=null,deep=false;
 const pub=async o=>(await fetch(SCRIPT_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(o)})).json();
 /* cache berkas di perangkat: materi yang sudah pernah dibuka langsung tampil */
 const idb=()=>new Promise(res=>{try{const q=indexedDB.open('k3news',1);q.onupgradeneeded=()=>q.result.createObjectStore('d');q.onsuccess=()=>res(q.result);q.onerror=()=>res(null)}catch(e){res(null)}});
@@ -5712,7 +5728,7 @@ function draw(kat){
  const st=S[kat],root=$('nwP_'+kat);if(!root)return;
  if(!st.items.length){root.innerHTML='<div class="nw-box"><div class="nw-head"><h3>'+KAT[kat].t+'</h3></div><div class="nw-view" style="height:160px"><div class="nw-msg">'+KAT[kat].kosong+'</div></div></div>';return}
  root.innerHTML='<div class="nw-box"><div class="nw-head"><h3>'+KAT[kat].t+'</h3><span style="display:flex;align-items:center;gap:6px"><span class="nw-pinned" hidden>📌 Dikunci</span><button type="button" class="nw-auto" hidden>▶ Putar otomatis</button><span class="nw-badge"></span></span></div>'
-  +'<div class="nw-ttl"><div><b></b><small></small></div><a class="nw-src" target="_blank" rel="noopener noreferrer" hidden>🔗 Baca sumber ↗</a></div><div class="nw-view"></div><p class="nw-desc" hidden></p>'
+  +'<div class="nw-ttl"><div><b></b><small></small></div><span class="nw-act"><a class="nw-src" target="_blank" rel="noopener noreferrer" hidden>🔗 Baca sumber ↗</a><button type="button" class="nw-share" aria-label="Bagikan">📤 Bagikan</button></span></div><div class="nw-view"></div><p class="nw-desc" hidden></p>'
   +'<div class="nw-ctl"><button type="button" class="nw-nav" data-d="-1" aria-label="Sebelumnya">‹</button><div class="nw-chips"></div><button type="button" class="nw-nav" data-d="1" aria-label="Berikutnya">›</button></div></div>';
  const box=root.firstElementChild,act=()=>{st.idle=0};
  ['mousemove','touchstart','touchmove','wheel','keydown'].forEach(e=>box.addEventListener(e,act,{passive:true}));
@@ -5720,6 +5736,7 @@ function draw(kat){
  box.addEventListener('pointerdown',e=>{if(e.target.closest('.nw-auto'))return;st.idle=0;pinSet(kat,true)},true);
  box.addEventListener('click',e=>{
   if(e.target.closest('.nw-auto')){pinSet(kat,false);st.idle=0;return}
+  if(e.target.closest('.nw-share')){openShare(kat);return}
   const nv=e.target.closest('.nw-nav');if(nv){go(kat,st.i+Number(nv.dataset.d));return}
   const cp=e.target.closest('.nw-chip');if(cp){go(kat,Number(cp.dataset.k));return}
   if(e.target.closest('.nw-retry'))show(kat)});
@@ -5733,6 +5750,10 @@ async function load(first){
   const ns=JSON.stringify(r.list.map(x=>[x.id,x.ver,x.kat,x.judul,x.link,x.desk]));if(ns===sig)return;sig=ns;
   KS.forEach(k=>{const st=S[k],cur=st.items[st.i]&&st.items[st.i].id;st.items=r.list.filter(x=>x.kat===k);
    const ix=st.items.findIndex(x=>x.id===cur);if(ix>=0)st.i=ix;else{st.i=0;st.pin=false}draw(k)});
+   if(first&&!deep){deep=true;try{const m=/^#nw=(berita|sosialisasi):(.+)$/.exec(location.hash);
+    if(m){const st=S[m[1]],ix=st.items.findIndex(x=>x.id===decodeURIComponent(m[2]));
+     if(ix>=0){st.i=ix;st.pin=true;draw(m[1]);const sl=$('nwSlide'),pi=[...document.querySelectorAll('.pub-slide')].indexOf(sl);
+      if(window.pubGo&&pi>=0&&!$('loginPage').classList.contains('hidden'))window.pubGo(pi)}}}catch(e){}}
   const sl=$('nwSlide');if(sl)sl.dataset.dwell=r.list.length?'20':'5';
  }catch(e){if(first)KS.forEach(k=>{const root=$('nwP_'+k);if(root)root.innerHTML='<div class="nw-box"><div class="nw-head"><h3>'+KAT[k].t+'</h3></div><div class="nw-view" style="height:160px"><div class="nw-msg">Tidak dapat memuat saat ini.</div></div></div>'})}
 }
@@ -5748,6 +5769,53 @@ setInterval(()=>{
  if(document.querySelector('.fixed.inset-0:not(.hidden)')){KS.forEach(k=>S[k].idle=0);return}
  KS.forEach(k=>{const st=S[k];if(st.items.length<2||st.pin)return;if(++st.idle>=5){st.idle=0;go(k,st.i+1)}})
 },1000);
+/* ===== Bagikan (share) berita / sosialisasi K3 ===== */
+function nwToast(m,bad){const t=document.createElement('div');t.textContent=m;t.style.cssText='position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:400;max-width:90vw;text-align:center;padding:10px 16px;border-radius:12px;color:#fff;font-size:13px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.3);background:'+(bad?'#b91c1c':'#15803d');document.body.appendChild(t);setTimeout(()=>t.remove(),3600)}
+async function copyTxt(t,msg){
+ try{await navigator.clipboard.writeText(t)}catch(e){const a=document.createElement('textarea');a.value=t;a.style.cssText='position:fixed;opacity:0';document.body.appendChild(a);a.select();try{document.execCommand('copy')}catch(x){}a.remove()}
+ nwToast(msg||'Disalin')}
+const shareUrl=(kat,it)=>location.origin+location.pathname+'#nw='+kat+':'+encodeURIComponent(it.id);
+function shareText(kat,it){
+ const d=String(it.desk||'').replace(/\s+/g,' ').trim(),dd=d.length>240?d.slice(0,237)+'…':d;
+ return KAT[kat].t+': '+it.judul+(dd?'\n\n'+dd:'')+(okUrl(it.link)?'\n\nSumber: '+it.link:'')}
+const EXT={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','application/pdf':'pdf'};
+async function fileFor(it){const f=await getFile(it),nm=(it.judul||'materi-k3').replace(/[^\w\- ]+/g,'').trim().replace(/\s+/g,'_').slice(0,60)||'materi-k3';
+ return new File([toBytes(f.data)],nm+'.'+(EXT[f.mime]||'bin'),{type:f.mime})}
+function openShare(kat){
+ const st=S[kat],it=st.items[st.i];if(!it)return;
+ const url=shareUrl(kat,it),txt=shareText(kat,it),full=txt+'\n\nBuka di Portal K3 Terpadu PT Kertas Padalarang:\n'+url,eu=encodeURIComponent;
+ const subj=KAT[kat].t.replace(/^[^\wA-Za-z]+/,'')+': '+it.judul,go2=u=>window.open(u,'_blank','noopener,noreferrer');
+ const isImg=/^image\//.test(it.mime||'');
+ const nativeShare=async()=>{try{const data={title:it.judul,text:full};
+   if(it.mime){const f=await fileFor(it);if(navigator.canShare&&navigator.canShare({files:[f]}))data.files=[f]}
+   if(!data.files){data.text=txt;data.url=url}
+   await navigator.share(data)}catch(e){if(!e||e.name!=='AbortError')nwToast('Menu berbagi tidak dapat dibuka di perangkat ini.',1)}};
+ const igShare=async()=>{
+  if(isImg&&navigator.share&&navigator.canShare){try{const f=await fileFor(it);if(navigator.canShare({files:[f]})){await navigator.share({files:[f],text:full});return}}catch(e){if(e&&e.name==='AbortError')return}}
+  await copyTxt(full,'Teks disalin. Instagram tidak menyediakan tautan berbagi web: unggah materi secara manual lewat aplikasi Instagram.');go2('https://www.instagram.com/')};
+ const dl=async()=>{try{const f=await fileFor(it),a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}catch(e){nwToast('Materi tidak dapat diunduh.',1)}};
+ const T=[
+  ['WhatsApp','#25D366','WA',()=>go2('https://wa.me/?text='+eu(full))],
+  ['Facebook','#1877F2','f',()=>go2('https://www.facebook.com/sharer/sharer.php?u='+eu(url)+'&quote='+eu(txt))],
+  ['X / Twitter','#0f172a','X',()=>go2('https://twitter.com/intent/tweet?text='+eu(txt.length>200?txt.slice(0,197)+'…':txt)+'&url='+eu(url))],
+  ['Instagram','#C13584','IG',igShare],
+  ['Telegram','#229ED9','TG',()=>go2('https://t.me/share/url?url='+eu(url)+'&text='+eu(txt))],
+  ['LinkedIn','#0A66C2','in',()=>go2('https://www.linkedin.com/sharing/share-offsite/?url='+eu(url))],
+  ['Threads','#111827','@',()=>go2('https://www.threads.net/intent/post?text='+eu(full))],
+  ['Gmail','#EA4335','M',()=>go2('https://mail.google.com/mail/?view=cm&fs=1&su='+eu(subj)+'&body='+eu(full))],
+  ['Email lain','#475569','✉',()=>{location.href='mailto:?subject='+eu(subj)+'&body='+eu(full)}],
+  ['Salin tautan','#64748b','🔗',()=>copyTxt(url,'Tautan disalin')],
+  ['Salin teks','#64748b','⧉',()=>copyTxt(full,'Teks disalin')]];
+ if(it.mime)T.push(['Unduh materi','#0f766e','⬇',dl]);
+ if(navigator.share)T.push(['Aplikasi lain','#b91c1c','⋯',nativeShare]);
+ const o=document.createElement('div');o.className='fixed inset-0 nw-shm';o.style.zIndex='320';
+ o.innerHTML='<div class="nw-sh" role="dialog" aria-label="Bagikan"><div style="display:flex;justify-content:space-between;gap:10px"><div style="min-width:0"><h4>Bagikan</h4><p></p></div><button type="button" class="nw-x" aria-label="Tutup" style="background:none;border:0;font-size:22px;line-height:1;color:#64748b;cursor:pointer">✕</button></div><div class="nw-sg"></div><div class="nw-shl"><input readonly aria-label="Tautan"><button type="button">Salin</button></div></div>';
+ o.querySelector('p').textContent=it.judul;
+ const g=o.querySelector('.nw-sg');
+ T.forEach(t=>{const b=document.createElement('button');b.type='button';b.innerHTML='<i style="background:'+t[1]+'">'+esc(t[2])+'</i><span>'+esc(t[0])+'</span>';b.onclick=()=>{t[3]();if(!/Salin|Unduh|Instagram|Aplikasi/.test(t[0]))x()};g.appendChild(b)});
+ const inp=o.querySelector('input');inp.value=url;inp.onfocus=()=>inp.select();o.querySelector('.nw-shl button').onclick=()=>copyTxt(url,'Tautan disalin');
+ const kd=e=>{if(e.key==='Escape')x()};function x(){document.removeEventListener('keydown',kd);o.remove()}
+ o.onclick=e=>{if(e.target===o)x()};o.querySelector('.nw-x').onclick=x;document.addEventListener('keydown',kd);document.body.appendChild(o)}
 window.__nw=S;
 })();
 
