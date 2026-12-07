@@ -590,6 +590,8 @@
                                     <button type="button" onclick="openAddMasterAparModal()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 rounded-xl text-xs font-semibold transition shadow whitespace-nowrap">➕ Tambah Master APAR</button>
                                 </div>
                             </div>
+                            <div id="aparSumMaster" class="hidden no-print"></div>
+                            <div id="aparFltBarMaster" class="hidden no-print"></div>
                             <div class="table-container max-h-[450px] rounded-xl border">
                                 <table class="w-full text-center text-xs border-collapse min-w-[750px]">
                                     <thead class="sticky top-0 bg-slate-900 text-white z-10">
@@ -651,6 +653,8 @@
                                     <button type="button" onclick="openAddBackupModal()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 rounded-xl text-xs font-semibold transition shadow whitespace-nowrap">➕ Tambah</button>
                                 </div>
                             </div>
+                            <div id="aparSumBackup" class="hidden no-print"></div>
+                            <div id="aparFltBarBackup" class="hidden no-print"></div>
                             <div class="table-container max-h-[400px] rounded-xl border">
                                 <table class="w-full text-center text-xs border-collapse min-w-[650px]">
                                     <thead class="sticky top-0 bg-slate-900 text-white z-10">
@@ -1924,10 +1928,128 @@
             });
         }
 
+
+        /* ===== FILTER & RINGKASAN JUMLAH APAR (khusus Admin) ===== */
+        const APAR_FLT = { master: { media: '', cap: '', press: '' }, backup: { media: '', cap: '', press: '' } };
+        const APAR_FLT_CFG = {
+            master: { list: () => qrList,       bar: 'aparFltBarMaster', sum: 'aparSumMaster', label: 'APAR terpasang',
+                      refresh: () => { const q = (document.getElementById('searchAparProfile')?.value || '').toLowerCase();
+                                       renderAparProfileTable(qrList.filter(i => String(i.code||'').toLowerCase().includes(q) || String(i.location||'').toLowerCase().includes(q) || String(i.type||'').toLowerCase().includes(q))); } },
+            backup: { list: () => backupQrList, bar: 'aparFltBarBackup', sum: 'aparSumBackup', label: 'APAR cadangan',
+                      refresh: () => filterBackupAparTableProfile() }
+        };
+        function aparFltIsAdmin() { try { return !!(currentUser && currentUser.role === 'admin'); } catch (e) { return false; } }
+        function aparFltEsc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+        function aparFltMedia(i) { return String(i.type || '-').trim() || '-'; }
+        function aparFltPress(i) { return String(i.pressureType || 'Manometer').trim(); }
+        function aparFltCap(i) {
+            const raw = String(i.capacity == null ? '' : i.capacity).trim().replace(',', '.');
+            const n = parseFloat(raw);
+            return isNaN(n) ? (raw || '-') : String(n);
+        }
+        function aparFltApply(list, key) {
+            const f = APAR_FLT[key];
+            return list.filter(i => (!f.media || aparFltMedia(i) === f.media) && (!f.cap || aparFltCap(i) === f.cap) && (!f.press || aparFltPress(i) === f.press));
+        }
+        function aparFltSet(key, field, val) { APAR_FLT[key][field] = val; APAR_FLT_CFG[key].refresh(); }
+        function aparFltReset(key) { APAR_FLT[key] = { media: '', cap: '', press: '' }; APAR_FLT_CFG[key].refresh(); }
+
+        function aparFltBuildBar(key, bar) {
+            const sel = 'px-2.5 py-1.5 border rounded-lg text-xs bg-white font-medium shadow-sm focus:ring-2 focus:ring-red-500 outline-none';
+            bar.className = 'no-print flex flex-wrap items-center gap-2 bg-slate-50 border rounded-xl p-3';
+            bar.innerHTML = `
+                <span class="text-xs font-bold text-slate-700">🔎 Filter:</span>
+                <select data-f="media" class="${sel}"></select>
+                <select data-f="cap" class="${sel}"></select>
+                <select data-f="press" class="${sel}"></select>
+                <button type="button" data-reset="1" class="px-3 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-semibold transition">↺ Reset</button>
+                <span data-count="1" class="text-[11px] text-slate-600 font-semibold ml-auto"></span>`;
+            bar.addEventListener('change', e => { const f = e.target.dataset && e.target.dataset.f; if (f) aparFltSet(key, f, e.target.value); });
+            bar.addEventListener('click', e => { if (e.target.dataset && e.target.dataset.reset) aparFltReset(key); });
+            bar.dataset.built = '1';
+        }
+        function aparFltFillSelect(el, allLabel, values, current, fmt) {
+            const sig = values.join('|');
+            if (el.dataset.sig !== sig) {
+                el.innerHTML = `<option value="">${allLabel}</option>` + values.map(v => `<option value="${aparFltEsc(v)}">${aparFltEsc(fmt ? fmt(v) : v)}</option>`).join('');
+                el.dataset.sig = sig;
+            }
+            el.value = values.includes(current) ? current : '';
+        }
+        function aparFltRefreshUi(key, shownCount) {
+            const cfg = APAR_FLT_CFG[key], all = cfg.list() || [], f = APAR_FLT[key];
+            const bar = document.getElementById(cfg.bar), sumEl = document.getElementById(cfg.sum);
+            if (!bar || !sumEl) return;
+            if (!bar.dataset.built) aparFltBuildBar(key, bar);
+            bar.classList.remove('hidden'); sumEl.classList.remove('hidden');
+
+            const uniq = fn => [...new Set(all.map(fn))];
+            const medias = uniq(aparFltMedia).sort((a, b) => a.localeCompare(b));
+            const caps = uniq(aparFltCap).sort((a, b) => (parseFloat(a) || 0) - (parseFloat(b) || 0));
+            const press = uniq(aparFltPress).sort((a, b) => a.localeCompare(b));
+            if (f.media && !medias.includes(f.media)) f.media = '';
+            if (f.cap && !caps.includes(f.cap)) f.cap = '';
+            if (f.press && !press.includes(f.press)) f.press = '';
+            aparFltFillSelect(bar.querySelector('[data-f="media"]'), 'Semua Media', medias, f.media);
+            aparFltFillSelect(bar.querySelector('[data-f="cap"]'), 'Semua Kapasitas', caps, f.cap, v => isNaN(parseFloat(v)) ? v : v + ' Kg');
+            aparFltFillSelect(bar.querySelector('[data-f="press"]'), 'Semua Tekanan', press, f.press);
+            const active = !!(f.media || f.cap || f.press);
+            bar.querySelector('[data-count]').textContent = `Menampilkan ${shownCount} dari ${all.length} unit` + (active ? ' (filter aktif)' : '');
+
+            // Ringkasan jumlah per media -> kapasitas
+            const groups = {};
+            all.forEach(i => { const m = aparFltMedia(i), c = aparFltCap(i); (groups[m] = groups[m] || {}); groups[m][c] = (groups[m][c] || 0) + 1; });
+            const mediaCards = Object.keys(groups).sort((a, b) => a.localeCompare(b)).map(m => {
+                const capsSorted = Object.keys(groups[m]).sort((a, b) => (parseFloat(a) || 0) - (parseFloat(b) || 0));
+                const total = capsSorted.reduce((t, c) => t + groups[m][c], 0);
+                const mediaOn = f.media === m && !f.cap;
+                const chips = capsSorted.map(c => {
+                    const on = f.media === m && f.cap === c;
+                    return `<button type="button" data-m="${aparFltEsc(m)}" data-c="${aparFltEsc(c)}" class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition ${on ? 'bg-red-700 text-white border-red-700' : 'bg-white text-slate-700 hover:bg-red-50 border-slate-200'}">${aparFltEsc(isNaN(parseFloat(c)) ? c : c + ' Kg')}<span class="px-1.5 rounded-md ${on ? 'bg-white/25' : 'bg-slate-100 text-slate-900'} font-extrabold">${groups[m][c]}</span></button>`;
+                }).join('');
+                return `<div class="bg-white border rounded-xl p-3 space-y-2 shadow-sm">
+                    <button type="button" data-m="${aparFltEsc(m)}" data-c="" class="w-full flex items-center justify-between text-left">
+                        <span class="text-xs font-bold ${mediaOn ? 'text-red-700' : 'text-slate-900'}">🧯 ${aparFltEsc(m)}</span>
+                        <span class="text-xs font-extrabold px-2 py-0.5 rounded-full ${mediaOn ? 'bg-red-700 text-white' : 'bg-slate-900 text-white'}">${total} unit</span>
+                    </button>
+                    <div class="flex flex-wrap gap-1.5">${chips}</div>
+                </div>`;
+            }).join('');
+            sumEl.innerHTML = `<div class="space-y-2">
+                <div class="flex items-center justify-between flex-wrap gap-1">
+                    <span class="text-xs font-bold text-slate-700">📊 Ringkasan Jumlah ${cfg.label} (Media · Berat · Jumlah)</span>
+                    <span class="text-xs font-extrabold text-red-700">Total: ${all.length} unit</span>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">${mediaCards || '<p class="text-xs italic text-slate-500">Belum ada data.</p>'}</div>
+                <p class="text-[10px] text-slate-500">Klik nama media atau angka berat untuk memfilter tabel; klik lagi untuk membatalkan.</p>
+            </div>`;
+            sumEl.onclick = e => {
+                const b = e.target.closest('[data-m]'); if (!b) return;
+                const m = b.dataset.m, c = b.dataset.c;
+                if (f.media === m && f.cap === c) { f.media = ''; f.cap = ''; } else { f.media = m; f.cap = c; }
+                cfg.refresh();
+            };
+        }
+        // Dipanggil di dalam render tabel: memperbarui UI filter/ringkasan lalu menerapkan filter (hanya admin)
+        function aparFltHook(key, dataArray) {
+            if (!aparFltIsAdmin()) {
+                ['bar', 'sum'].forEach(k => { const el = document.getElementById(APAR_FLT_CFG[key][k]); if (el) el.classList.add('hidden'); });
+                return dataArray;
+            }
+            const out = aparFltApply(dataArray, key);
+            aparFltRefreshUi(key, out.length);
+            return out;
+        }
+
         function renderAparProfileTable(dataArray) {
             const tbody = document.getElementById('aparProfileTableBody');
             if(!tbody) return;
             tbody.innerHTML = "";
+            dataArray = aparFltHook('master', dataArray);
+            if (dataArray.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="8" class="p-3 text-center text-slate-500 italic">Tidak ada APAR yang sesuai dengan filter.</td></tr>`;
+                return;
+            }
             dataArray.forEach((item, index) => {
                 let realIndex = qrList.findIndex(q => q.id === item.id);
                 tbody.innerHTML += `
@@ -2047,14 +2169,16 @@
             const tbody = document.getElementById('backupAparProfileTableBody');
             if(!tbody) return;
             tbody.innerHTML = "";
+            dataArray = aparFltHook('backup', dataArray);
             if(dataArray.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="8" class="p-3 text-center text-slate-500 italic">Belum ada data APAR Cadangan.</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="8" class="p-3 text-center text-slate-500 italic">${backupQrList.length ? 'Tidak ada APAR yang sesuai dengan filter.' : 'Belum ada data APAR Cadangan.'}</td></tr>`;
                 return;
             }
-            dataArray.forEach((item, index) => {
+            dataArray.forEach((item, idx) => {
+                const index = backupQrList.indexOf(item) >= 0 ? backupQrList.indexOf(item) : idx;
                 tbody.innerHTML += `
                     <tr class="border-b hover:bg-slate-50 transition">
-                        <td class="p-2.5 border-b text-center">${index + 1}</td>
+                        <td class="p-2.5 border-b text-center">${idx + 1}</td>
                         <td class="p-2.5 border-b text-center font-bold text-slate-900">${item.code}</td>
                         <td class="p-2.5 border-b text-center font-semibold text-amber-700">${item.location}</td>
                         <td class="p-2.5 border-b text-center">${item.type}</td>
