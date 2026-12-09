@@ -228,6 +228,7 @@
                     <label class="block font-semibold text-slate-700 mb-1">Password *</label>
                     <input type="password" id="loginPass" required placeholder="••••••••" class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-xs md:text-sm focus:ring-2 focus:ring-red-500 outline-none shadow-sm">
                 </div>
+                <div id="cfWidget" class="flex justify-center"></div>
                 <button type="submit" class="w-full bg-gradient-to-r from-red-600 to-red-700 hover:from-red-700 hover:to-red-800 text-white font-bold py-3 rounded-xl text-xs md:text-sm transition-all shadow-md transform hover:scale-[1.01]">
                     Masuk Sekarang
                 </button>
@@ -883,16 +884,26 @@
             </div>
 
             <!-- MODUL 4: PROFIL / MANAJEMEN AKUN & PENGATURAN FITUR (HANYA ADMIN) -->
-            <div id="modulProfile" class="hidden space-y-4"><div id="profDb"></div><div id="profLogs"></div>
+            <div id="modulProfile" class="hidden space-y-4"><div id="profDb"></div><div id="profBk"></div><div id="profLogs"></div>
                 <div class="bg-white rounded-2xl shadow-lg p-4 md:p-6 border border-slate-100 space-y-4 text-xs">
-                    <div><h2 class="text-sm md:text-base font-bold text-slate-900">👤 Akun Administrator</h2><p class="text-[11px] text-slate-500">Ubah username dan password akun admin. Password minimal 8 karakter dan berlaku pada login berikutnya.</p></div>
+                    <div><h2 class="text-sm md:text-base font-bold text-slate-900">👤 Akun Administrator</h2><p class="text-[11px] text-slate-500">Ubah username dan password akun admin. Password minimal 10 karakter (kombinasi huruf dan angka), disimpan terenkripsi (hash acak, tidak bisa dibaca kembali), dan berlaku pada login berikutnya.</p></div>
                     <form onsubmit="handleAccountManagement(event)" class="space-y-4">
                         <select id="targetAccountSelect" class="hidden"><option value="admin">Akun Administrator</option></select>
                         <div class="grid md:grid-cols-2 gap-3">
                             <div><label class="block font-semibold text-slate-600 mb-1">Username Baru *</label><input type="text" id="manageUsername" required class="w-full border rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-red-500"></div>
-                            <div><label class="block font-semibold text-slate-600 mb-1">Password Baru *</label><input type="text" id="managePassword" required class="w-full border rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-red-500" placeholder="Minimal 8 karakter"></div>
+                            <div><label class="block font-semibold text-slate-600 mb-1">Password Baru *</label><input type="password" id="managePassword" required autocomplete="new-password" class="w-full border rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-red-500" placeholder="Min. 10 karakter, huruf &amp; angka"></div>
+                            <div class="md:col-span-2"><label class="block font-semibold text-slate-600 mb-1">Password Saat Ini * <span class="font-normal text-slate-400">(untuk konfirmasi)</span></label><input type="password" id="manageOldPassword" required autocomplete="current-password" class="w-full border rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-red-500"></div>
                         </div>
                         <button type="submit" class="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-black text-white font-bold shadow">💾 Simpan Akun Administrator</button>
+                    </form>
+                </div>
+                <div class="bg-white rounded-2xl shadow-lg p-4 md:p-6 border border-slate-100 space-y-4 text-xs">
+                    <div><h2 class="text-sm md:text-base font-bold text-slate-900">🔑 Password Vendor &amp; Area</h2><p class="text-[11px] text-slate-500">Password bersama untuk login Vendor dan Area. Disimpan terenkripsi (hash acak) sehingga tidak bisa dilihat kembali, hanya bisa diganti di sini. Password karyawan diatur per akun di menu Akun Karyawan. Minimal 8 karakter, kombinasi huruf dan angka.</p></div>
+                    <form onsubmit="handleSharedPass(event)" class="grid md:grid-cols-3 gap-3 items-end">
+                        <div><label class="block font-semibold text-slate-600 mb-1">Untuk akun</label><select id="spWhich" class="w-full border rounded-xl px-3 py-2 bg-white"><option value="vendor">Vendor</option><option value="area">Area</option></select></div>
+                        <div><label class="block font-semibold text-slate-600 mb-1">Password Baru *</label><input type="password" id="spPass" required autocomplete="new-password" class="w-full border rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-red-500"></div>
+                        <div><label class="block font-semibold text-slate-600 mb-1">Password Admin * <span class="font-normal text-slate-400">(konfirmasi)</span></label><input type="password" id="spAdmin" required autocomplete="current-password" class="w-full border rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-red-500"></div>
+                        <button type="submit" class="md:col-span-3 px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-black text-white font-bold shadow">💾 Simpan Password</button>
                     </form>
                 </div>
             </div>
@@ -1415,7 +1426,7 @@
             document.getElementById('evalTextSingle').focus();
         }
 
-        function openLoginModal() { document.getElementById('loginModal').classList.remove('hidden'); }
+        function openLoginModal() { document.getElementById('loginModal').classList.remove('hidden'); capRender(); }
         function closeLoginModal() { document.getElementById('loginModal').classList.add('hidden'); }
 
         function initStatusYearOptions() {
@@ -1686,13 +1697,27 @@
             }
         }
 
+        // ===== CAPTCHA Cloudflare Turnstile =====
+        // Isi dengan Site Key dari dashboard Cloudflare (aman publik). Kosongkan untuk menonaktifkan CAPTCHA di halaman ini.
+        const TURNSTILE_SITEKEY = '';
+        let capWid = null, capTok = '';
+        function capRender() {
+            if (!TURNSTILE_SITEKEY) return;
+            const box = document.getElementById('cfWidget'); if (!box) return;
+            const go = () => { if (capWid !== null || !window.turnstile) return; capWid = turnstile.render(box, { sitekey: TURNSTILE_SITEKEY, language: 'id', callback: t => { capTok = t; }, 'expired-callback': () => { capTok = ''; }, 'error-callback': () => { capTok = ''; } }); };
+            if (window.turnstile) return go();
+            if (!document.getElementById('cfScript')) { const s = document.createElement('script'); s.id = 'cfScript'; s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'; s.async = true; s.onload = go; document.head.appendChild(s); }
+        }
+        function capReset() { capTok = ''; if (window.turnstile && capWid !== null) { try { turnstile.reset(capWid); } catch (e) {} } }
+
         async function handleLogin(event) {
             event.preventDefault();
             const u = document.getElementById('loginUser').value.trim();
             const p = document.getElementById('loginPass').value.trim();
+            if (TURNSTILE_SITEKEY && !capTok) { alert('Verifikasi keamanan masih berjalan. Tunggu sebentar sampai selesai, lalu tekan Masuk lagi.'); return; }
             const btn = event.submitter || null; const btnTxt = btn ? btn.textContent : ''; if (btn) { btn.disabled = true; btn.textContent = 'Memproses…'; }
             try {
-                const r = await (await fetch(SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'appLogin', username: u, password: p, dev: navigator.userAgent }) })).json();
+                const r = await (await fetch(SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'appLogin', username: u, password: p, cfToken: capTok, dev: navigator.userAgent }) })).json(); capReset();
                 if (r.ok === undefined) { alert('Server belum diperbarui. Tempel Code.gs terbaru lalu Deploy > New version.'); return; }
                 if (!r.ok) { alert(r.msg || 'Username atau Password salah!'); return; }
                 localStorage.setItem('wpTok', r.token);
@@ -1701,7 +1726,7 @@
                 closeLoginModal();
                 checkAuthSession();
                 alert("Login Berhasil!");
-                if (r.defPass) setTimeout(() => alert("Keamanan akun: Anda masih memakai password awal (nomor register). Silakan ganti melalui menu \"Ganti Password\"."), 300);
+                if (r.defPass) setTimeout(() => { alert("Keamanan akun: Anda masih memakai password awal/sementara. Anda wajib mengganti password sebelum memakai aplikasi."); if (window.passUi) window.passUi(true); }, 300);
             } catch (e) { alert('Tidak dapat terhubung ke server. Periksa koneksi internet.'); }
             finally { if (btn) { btn.disabled = false; btn.textContent = btnTxt; } }
         }
@@ -1766,10 +1791,24 @@
             const newU = document.getElementById('manageUsername').value.trim();
             const newP = document.getElementById('managePassword').value.trim();
             if (!newU || !newP) { alert("Username dan Password wajib diisi!"); return; }
-            if (newP.length < 8) { alert("Password minimal 8 karakter."); return; }
+            const oldP = document.getElementById('manageOldPassword').value.trim();
+            if (!oldP) { alert("Isi Password Saat Ini untuk konfirmasi."); return; }
+            if (newP.length < 10 || !/[A-Za-z]/.test(newP) || !/[0-9]/.test(newP)) { alert("Password baru minimal 10 karakter dan harus mengandung huruf dan angka."); return; }
             try {
-                const r = await (await fetch(SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'appChangeAdmin', token: localStorage.getItem('wpTok'), user: newU, pass: newP }) })).json();
+                const r = await (await fetch(SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'appChangeAdmin', token: localStorage.getItem('wpTok'), user: newU, pass: newP, oldPass: oldP }) })).json();
+                if (r.ok) { document.getElementById('manageOldPassword').value = ''; document.getElementById('managePassword').value = ''; }
                 alert(r.ok ? 'Akun admin diperbarui di server. Gunakan username & password baru saat login berikutnya.' : (r.msg || 'Gagal memperbarui.'));
+            } catch (e) { alert('Gagal terhubung ke server.'); }
+        }
+
+        async function handleSharedPass(event) {
+            event.preventDefault();
+            const pass = document.getElementById('spPass').value.trim(), adminPass = document.getElementById('spAdmin').value.trim();
+            if (pass.length < 8 || !/[A-Za-z]/.test(pass) || !/[0-9]/.test(pass)) { alert("Password minimal 8 karakter dan harus mengandung huruf dan angka."); return; }
+            try {
+                const r = await (await fetch(SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'wpSharedPass', token: localStorage.getItem('wpTok'), which: document.getElementById('spWhich').value, pass, adminPass }) })).json();
+                if (r.ok) { document.getElementById('spPass').value = ''; document.getElementById('spAdmin').value = ''; }
+                alert(r.ok ? 'Password berhasil diganti dan disimpan terenkripsi. Berlaku pada login berikutnya.' : (r.msg || 'Gagal menyimpan.'));
             } catch (e) { alert('Gagal terhubung ke server.'); }
         }
 
@@ -4020,7 +4059,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const fmt=i=>i?new Date(i).toLocaleString('id-ID',{timeZone:'Asia/Jakarta',day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit',hour12:false}).replace(/\./g,':'):'-';
 const nm=m=>m.kategori+(m.varian&&m.varian!=='-'?' — '+m.varian:'');
 const isAdm=()=>currentUser&&currentUser.role==='admin';
-const post=async p=>{const r=await(await fetch(A,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(p)})).json();if(r.ok===undefined)throw new Error('Server belum memuat modul APD. Tempel Code.gs terbaru lalu Deploy > New version.');return r};
+const post=async p=>{const r=await(await fetch(A,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(p)})).json();if(r.mustChange&&window.passUi)window.passUi(true);if(r.ok===undefined)throw new Error('Server belum memuat modul APD. Tempel Code.gs terbaru lalu Deploy > New version.');return r};
 const toast=(m,ok=1)=>{const d=document.createElement('div');d.className='fixed bottom-5 left-1/2 -translate-x-1/2 z-[60] px-4 py-2.5 rounded-xl text-xs font-bold text-white shadow-lg '+(ok?'bg-emerald-600':'bg-red-600');d.textContent=m;document.body.appendChild(d);setTimeout(()=>d.remove(),3500)};
 const shrink=f=>new Promise(r=>{const i=new Image();i.onload=()=>{const k=Math.min(1,900/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*k;c.height=i.height*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);r(c.toDataURL('image/jpeg',.7))};i.src=URL.createObjectURL(f)});
 const badge=s=>s==='DIPINJAM'?'<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 font-bold">Dipinjam</span>':s==='DIKEMBALIKAN'?'<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-bold">Dikembalikan</span>':'<span class="px-2 py-0.5 rounded-full bg-slate-200 text-slate-600 font-bold">Batal</span>';
@@ -4267,7 +4306,7 @@ let NAV_IN='';window.navWp=on=>{const ids=['navApar','navTemuan','navApd'],q=ids
 const A=SCRIPT_URL,$=id=>document.getElementById(id),Q=(s,r=document)=>r.querySelectorAll(s);
 const E=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const isAdm=()=>currentUser&&currentUser.role==='admin';
-const post=async p=>{const r=await(await fetch(A,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(p)})).json();if(r.ok===undefined)throw new Error('Server belum memuat modul Work Permit. Tempel Code.gs terbaru lalu Deploy > New version.');return r};
+const post=async p=>{const r=await(await fetch(A,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(p)})).json();if(r.mustChange&&window.passUi)window.passUi(true);if(r.ok===undefined)throw new Error('Server belum memuat modul Work Permit. Tempel Code.gs terbaru lalu Deploy > New version.');return r};
 const toast=(m,ok=1)=>{const d=document.createElement('div');d.className='fixed bottom-5 left-1/2 -translate-x-1/2 z-[80] px-4 py-2.5 rounded-xl text-xs font-bold text-white shadow-lg '+(ok?'bg-emerald-600':'bg-red-600');d.textContent=m;document.body.appendChild(d);setTimeout(()=>d.remove(),3800)};
 const JENIS=['Pekerjaan Galian','Pekerjaan Listrik','Pekerjaan Panas','Pekerjaan Ketinggian','Pekerjaan Kimia','Ruang Terbatas','Lainnya'];
 const APDL=['Safety Helm','Safety Shoes/Boots','Full Body Harness','Kacamata Pengaman','Faceshield','Sarung Tangan (sesuai pekerjaan)','Earplug/Earmuff','Lainnya'];
@@ -4559,9 +4598,88 @@ window.wpDel=async no=>{if(!confirm('Hapus permanen Work Permit & JSA '+no+'? Ti
 
 /* ---------- Kapasitas database & Berita Acara ---------- */
 let BAL=[];
-async function dbLoad(act){if(!$('profDb'))return;try{const r=await post({action:act||'wpDbStatus',token:localStorage.getItem('wpTok')||''});if(!r.ok)throw new Error(r.msg);BAL=r.ba;const c=r.pct>=90?'bg-red-500':r.pct>=80?'bg-amber-400':'bg-emerald-500';
+async function dbLoad(act){if(!$('profDb'))return;if(!act)bkLoad();try{const r=await post({action:act||'wpDbStatus',token:localStorage.getItem('wpTok')||''});if(!r.ok)throw new Error(r.msg);BAL=r.ba;const c=r.pct>=90?'bg-red-500':r.pct>=80?'bg-amber-400':'bg-emerald-500';
  $('profDb').innerHTML=`<div class="${card} text-xs"><h2 class="text-sm font-bold">🗄️ Kapasitas Database</h2><div class="h-3 bg-slate-200 rounded-full overflow-hidden"><div class="h-full ${c}" style="width:${Math.min(100,r.pct)}%"></div></div><p>${r.pct}% terpakai — ${Number(r.cells).toLocaleString('id-ID')} dari ${Number(r.limit).toLocaleString('id-ID')} sel (batas Google Sheets). Peringatan otomatis muncul di 🔔 pada 80%, 90%, dan 95%.</p><button onclick="dbPurge()" class="px-3 py-2 rounded-xl bg-red-600 text-white font-bold">🧹 Bersihkan data > 5 tahun sekarang</button><p class="text-slate-500">Pembersihan juga berjalan otomatis bila pemicu harian <b>dbPurge</b> dipasang. Setiap pembersihan membuat Berita Acara di bawah. Hanya data transaksi/log yang dihapus. Data master (master APAR, master APD, dan dokumen SOP &amp; IK) tidak pernah dihapus. Notifikasi dihapus otomatis setelah 1 tahun.</p><h3 class="font-bold pt-1">📄 Berita Acara Penghapusan Data</h3>${BAL.map((b,i)=>`<div class="flex justify-between items-center border-b py-1"><span><b>${E(b.nomor)}</b> · ${fmtT(b.tanggal)} · ${b.total} baris</span><button onclick="baPrint(${i})" class="font-bold text-slate-700">🖨️ Cetak</button></div>`).join('')||'<p class="text-slate-400">Belum ada.</p>'}</div>`}catch(e){$('profDb').innerHTML=''}}
 window.dbLoad=dbLoad;
+/* ---------- Backup data (admin): manual + otomatis tiap 6 bulan; unduh wajib konfirmasi password admin ---------- */
+const bkTok=()=>localStorage.getItem('wpTok')||'';
+const bkTgl=t=>new Date(t).toLocaleString('id-ID',{timeZone:'Asia/Jakarta',day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
+const bkSz=n=>n>=1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB';
+const bkB64=s=>{const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u};
+const bkErr=e=>{if(e&&e.message!=='Dibatalkan')toast(e.message||'Gagal',0)};
+const BK_SMALL=2*1024*1024,BK_BATCH=3*1024*1024;
+let bkG='',bkGx=0,BKF=[];
+const bkAsk=()=>new Promise((res,rej)=>{
+ if(bkG&&Date.now()<bkGx-5000)return res(bkG);
+ const o=document.createElement('div');o.className='fixed inset-0 z-[140] bg-black/60 flex items-center justify-center p-4';
+ o.innerHTML=`<div class="${card} w-full max-w-sm space-y-3 text-sm bg-white"><h3 class="font-bold text-base">🔐 Konfirmasi Password Admin</h3><p class="text-xs text-slate-500">Masukkan password akun admin untuk melanjutkan backup / unduh data. Konfirmasi berlaku 10 menit.</p><input id="bkPw" type="password" autocomplete="current-password" class="w-full px-3 py-2 border rounded-xl" placeholder="Password admin"><p id="bkPwE" class="text-xs text-red-600 hidden"></p><div class="flex gap-2"><button id="bkPwGo" class="flex-1 px-3 py-2 rounded-xl bg-red-700 text-white font-bold">Lanjutkan</button><button id="bkPwNo" class="px-3 py-2 rounded-xl bg-slate-100 font-bold">Batal</button></div></div>`;
+ document.body.appendChild(o);const pw=o.querySelector('#bkPw'),er=o.querySelector('#bkPwE'),go=o.querySelector('#bkPwGo');pw.focus();
+ const close=()=>o.remove();o.querySelector('#bkPwNo').onclick=()=>{close();rej(new Error('Dibatalkan'))};
+ const submit=async()=>{if(!pw.value)return;go.disabled=true;go.textContent='Memeriksa…';er.classList.add('hidden');
+  try{const r=await post({action:'wpBackupAuth',token:bkTok(),pw:pw.value});if(!r.ok)throw new Error(r.msg);bkG=r.bk;bkGx=Date.now()+(r.ttl||600)*1000;close();res(bkG)}
+  catch(e){er.textContent=e.message||'Gagal';er.classList.remove('hidden');go.disabled=false;go.textContent='Lanjutkan';pw.value='';pw.focus()}};
+ go.onclick=submit;pw.onkeydown=e=>{if(e.key==='Enter')submit()}});
+async function bkPost(p){const go=async()=>{const g=await bkAsk();return post({...p,token:bkTok(),bk:g})};let r=await go();if(!r.ok&&/verifikasi password/i.test(r.msg||'')){bkG='';r=await go()}return r}
+/* ZIP (tanpa kompresi; foto sudah terkompresi) dibuat di browser */
+const bkCrcT=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+const bkCrc=u=>{let c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=bkCrcT[(c^u[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0};
+function bkZip(ents){const enc=new TextEncoder(),parts=[],cd=[],dt=new Date();let off=0;
+ const tm=(dt.getHours()<<11)|(dt.getMinutes()<<5)|(dt.getSeconds()>>1),dd=((dt.getFullYear()-1980)<<9)|((dt.getMonth()+1)<<5)|dt.getDate();
+ ents.forEach(e=>{const nm=enc.encode(e.name),crc=bkCrc(e.data),sz=e.data.length;
+  const h=new DataView(new ArrayBuffer(30));h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint16(10,tm,true);h.setUint16(12,dd,true);h.setUint32(14,crc,true);h.setUint32(18,sz,true);h.setUint32(22,sz,true);h.setUint16(26,nm.length,true);
+  parts.push(h.buffer,nm,e.data);
+  const c=new DataView(new ArrayBuffer(46));c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x0800,true);c.setUint16(12,tm,true);c.setUint16(14,dd,true);c.setUint32(16,crc,true);c.setUint32(20,sz,true);c.setUint32(24,sz,true);c.setUint16(28,nm.length,true);c.setUint32(42,off,true);
+  cd.push(c.buffer,nm);off+=30+nm.length+sz});
+ let cs=0;cd.forEach(b=>cs+=b.byteLength);const en=new DataView(new ArrayBuffer(22));en.setUint32(0,0x06054b50,true);en.setUint16(8,ents.length,true);en.setUint16(10,ents.length,true);en.setUint32(12,cs,true);en.setUint32(16,off,true);
+ return new Blob([...parts,...cd,en.buffer],{type:'application/zip'})}
+const bkSave=(blob,name)=>{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)};
+async function bkLoad(){const box=$('profBk');if(!box)return;
+ try{const r=await post({action:'wpBackupList',token:bkTok()});if(!r.ok)throw new Error(r.msg);
+  const last=r.list[0],age=last?Math.floor((Date.now()-last.tgl)/864e5):null,old=age===null||age>183;
+  box.innerHTML=`<div class="${card} text-xs space-y-2"><h2 class="text-sm font-bold">💾 Backup Data</h2>
+  <div class="p-2 rounded-xl font-semibold ${old?'bg-red-50 text-red-700':'bg-emerald-50 text-emerald-800'}">${last?`Backup terakhir: ${bkTgl(last.tgl)} (${last.tipe.toLowerCase()}, ${age} hari lalu)`:'Belum pernah ada backup.'}${old?' — ⚠️ lebih dari 6 bulan, disarankan backup sekarang.':''}</div>
+  <button id="bkNow" onclick="bkNow()" class="px-3 py-2 rounded-xl bg-slate-900 text-white font-bold">💾 Backup &amp; Unduh Sekarang</button>
+  <p class="text-slate-500">🔐 Backup dan unduhan meminta <b>konfirmasi password admin</b>. File Excel (.xlsx) berisi <b>seluruh data</b> aplikasi (semua sheet database) plus sheet <b>BACKUP_DAFTAR_BERKAS</b> (daftar semua foto &amp; dokumen di Google Drive beserta tautannya).</p>
+  <div class="border-t pt-2 space-y-1.5"><p class="font-bold">⏰ Backup otomatis tiap 6 bulan (1 Januari &amp; 1 Juli)</p>
+  <p>${r.auto===true?'✅ <b>Aktif</b>':r.auto===false?'⚪ Belum aktif':'⚠️ Status pemicu tidak terbaca (izin belum diberikan)'} — hasilnya disimpan di Google Drive, dikirim ke email di bawah, dan muncul di 🔔.</p>
+  <button onclick="bkAuto(${r.auto===true?'false':'true'})" class="px-3 py-1.5 rounded-xl ${r.auto===true?'bg-slate-200':'bg-red-600 text-white'} font-bold">${r.auto===true?'Matikan backup otomatis':'Aktifkan backup otomatis'}</button>
+  <div class="flex gap-2 items-center pt-1"><input id="bkMail" type="email" value="${E(r.email||'')}" placeholder="Email penerima backup otomatis" class="flex-1 px-3 py-2 border rounded-xl"><button onclick="bkMailSave()" class="px-3 py-2 rounded-xl bg-slate-100 font-bold">Simpan</button></div></div>
+  <div class="border-t pt-2"><p class="font-bold mb-1">🗂️ Daftar backup database di Google Drive (${r.keep} terbaru disimpan)</p>${r.list.map(f=>`<div class="flex justify-between items-center border-b py-1 gap-2"><span><b>${E(f.name)}</b><br><span class="text-slate-500">${bkTgl(f.tgl)} · ${bkSz(f.size)} · ${f.tipe}</span></span><button onclick="bkDl('${E(f.id)}','${E(f.name)}',this)" class="px-2.5 py-1.5 rounded-lg bg-slate-900 text-white font-bold whitespace-nowrap">⬇️ Unduh</button></div>`).join('')||'<p class="text-slate-400">Belum ada.</p>'}</div>
+  <div class="border-t pt-2"><p class="font-bold">📁 Backup Foto &amp; Dokumen (ke komputer)</p><p class="text-slate-500 mb-1">Foto dan dokumen unggahan diunduh sebagai ZIP per folder (beserta _DAFTAR_BERKAS.csv). Jangan tutup halaman selama proses; folder besar bisa memakan beberapa menit dan memori browser.</p><div id="bkFiles" class="text-slate-400">Memuat daftar…</div></div></div>`;
+  bkFiles()
+ }catch(e){box.innerHTML=''}}
+async function bkFiles(){const box=$('bkFiles');if(!box)return;
+ try{const r=await post({action:'wpBackupFiles',token:bkTok()});if(!r.ok)throw new Error(r.msg);BKF=r.folders;
+  box.innerHTML=(BKF.map((f,i)=>`<div class="flex justify-between items-center border-b py-1 gap-2 text-slate-800"><span><b>${E(f.name)}</b><br><span class="text-slate-500">${f.count} file · ${bkSz(f.bytes)}</span></span><button ${f.count?'':'disabled'} onclick="bkFolder(${i},this)" class="px-2.5 py-1.5 rounded-lg bg-slate-900 text-white font-bold whitespace-nowrap disabled:opacity-40">⬇️ Unduh ZIP</button></div>`).join('')+(BKF.some(f=>f.count)?`<button onclick="bkAllFolders(this)" class="mt-2 px-3 py-2 rounded-xl bg-red-700 text-white font-bold">⬇️ Unduh Semua (satu ZIP per folder)</button>`:''))||'<p class="text-slate-400">Belum ada folder foto/dokumen.</p>'
+ }catch(e){box.innerHTML='<p class="text-red-600">'+E(e.message||'Gagal memuat daftar')+'</p>'}}
+window.bkDl=async(id,name,btn)=>{const t0=btn?btn.textContent:'';if(btn)btn.disabled=true;
+ try{let part=0,parts=1;const bufs=[];do{const r=await bkPost({action:'wpBackupGet',id,part});if(!r.ok)throw new Error(r.msg);parts=r.parts;bufs.push(bkB64(r.data));part++;if(btn)btn.textContent='⏳ '+part+'/'+parts}while(part<parts);
+  bkSave(new Blob(bufs),name);toast('✅ File backup diunduh. Simpan di komputer/hard disk Anda.')
+ }catch(e){bkErr(e)}finally{if(btn){btn.disabled=false;btn.textContent=t0}}};
+window.bkNow=async()=>{const b=$('bkNow');
+ try{await bkAsk();b.disabled=true;b.textContent='⏳ Membuat backup… (bisa 1–2 menit)';const r=await bkPost({action:'wpBackupNow'});if(!r.ok)throw new Error(r.msg);await bkDl(r.file.id,r.file.name)}catch(e){bkErr(e)}
+ await bkLoad()};
+window.bkAuto=async on=>{try{const r=await bkPost({action:'wpBackupCfg',auto:on});if(!r.ok)throw new Error(r.msg);toast(on?'✅ Backup otomatis diaktifkan':'Backup otomatis dimatikan')}catch(e){bkErr(e)}bkLoad()};
+window.bkMailSave=async()=>{try{const r=await bkPost({action:'wpBackupCfg',email:$('bkMail').value.trim()});if(!r.ok)throw new Error(r.msg);toast('✅ Email penerima disimpan')}catch(e){bkErr(e)}};
+async function bkZipFolder(F,btn){
+ const ents=[],used={},rows=[['Nama File','Ukuran (KB)','Dibuat','Status']],tot=F.files.length;let n=0;
+ const uniq=nm=>{let k=nm,c=1;while(used[k.toLowerCase()]){c++;const d=nm.lastIndexOf('.');k=d>0?nm.slice(0,d)+' ('+c+')'+nm.slice(d):nm+' ('+c+')'}used[k.toLowerCase()]=1;return k};
+ const prog=()=>{if(btn)btn.textContent='⏳ '+n+'/'+tot};
+ const small=F.files.filter(f=>f.size>0&&f.size<=BK_SMALL),big=F.files.filter(f=>f.size>BK_SMALL);
+ F.files.filter(f=>!f.size).forEach(f=>{rows.push([f.name,'',f.created,'Dilewati (bukan file biasa)']);n++});
+ for(let p=0;p<small.length;){const grp=[];let sum=0;while(p<small.length&&grp.length<25&&(!grp.length||sum+small[p].size<=BK_BATCH)){grp.push(small[p]);sum+=small[p].size;p++}
+  const r=await bkPost({action:'wpBackupFileBatch',ids:grp.map(f=>f.id)});if(!r.ok)throw new Error(r.msg);
+  grp.forEach((f,k)=>{const x=(r.files||[])[k]||{};if(x.data){ents.push({name:uniq(f.name),data:bkB64(x.data)});rows.push([f.name,Math.round(f.size/1024),f.created,'OK'])}else rows.push([f.name,Math.round(f.size/1024),f.created,'GAGAL: '+(x.err||'-')]);n++;prog()})}
+ for(const f of big){const bufs=[];let part=0,parts=1;do{const r=await bkPost({action:'wpBackupGet',id:f.id,part});if(!r.ok)throw new Error(r.msg);parts=r.parts;bufs.push(bkB64(r.data));part++}while(part<parts);
+  const all=new Uint8Array(bufs.reduce((s,b)=>s+b.length,0));let o=0;bufs.forEach(b=>{all.set(b,o);o+=b.length});ents.push({name:uniq(f.name),data:all});rows.push([f.name,Math.round(f.size/1024),f.created,'OK']);n++;prog()}
+ ents.push({name:'_DAFTAR_BERKAS.csv',data:new TextEncoder().encode('\ufeff'+rows.map(r=>r.map(c=>'"'+String(c==null?'':c).replace(/"/g,'""')+'"').join(';')).join('\r\n'))});
+ const fail=rows.filter(r=>/^GAGAL/.test(r[3])).length;
+ bkSave(bkZip(ents),'Backup_Foto_'+F.name+'_'+new Date().toISOString().slice(0,10)+'.zip');
+ return fail}
+window.bkFolder=async(i,btn)=>{const F=BKF[i];if(!F||!F.count)return;const t0=btn?btn.textContent:'';if(btn)btn.disabled=true;
+ try{await bkAsk();const fail=await bkZipFolder(F,btn);toast(fail?'⚠️ ZIP diunduh, '+fail+' file gagal (lihat _DAFTAR_BERKAS.csv)':'✅ ZIP '+F.name+' diunduh')}catch(e){bkErr(e)}finally{if(btn){btn.disabled=false;btn.textContent=t0}}};
+window.bkAllFolders=async btn=>{const t0=btn.textContent;btn.disabled=true;
+ try{await bkAsk();let fail=0;for(let i=0;i<BKF.length;i++){if(!BKF[i].count)continue;btn.textContent='⏳ '+BKF[i].name+'…';fail+=await bkZipFolder(BKF[i],null)}toast(fail?'⚠️ Selesai, '+fail+' file gagal diunduh':'✅ Semua folder foto/dokumen diunduh')}catch(e){bkErr(e)}finally{btn.disabled=false;btn.textContent=t0}};
 window.dbPurge=async()=>{if(!confirm('Hapus permanen semua data transaksi/log yang berumur lebih dari 5 tahun? Berita Acara akan dibuat otomatis. Pastikan Anda sudah memiliki cadangan.'))return;toast('Memproses…');await dbLoad('wpDbPurge');toast('Selesai. Cek Berita Acara.')};
 window.baPrint=i=>{const b=BAL[i],w=window.open('','_blank');if(!w)return toast('Popup diblokir.',0);const d=s=>new Date(s).toLocaleDateString('id-ID',{timeZone:'Asia/Jakarta',day:'numeric',month:'long',year:'numeric'});
  w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${E(b.nomor)}</title><style>body{font-family:Arial;font-size:12px;padding:24px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #000;padding:5px}th{background:#ddd}button{padding:8px 16px;background:#b91c1c;color:#fff;border:0;border-radius:6px;font-weight:bold}@media print{.np{display:none}@page{size:A4;margin:14mm}}</style></head><body><div class="np"><button onclick="print()">🖨️ Cetak</button></div>
@@ -4737,7 +4855,7 @@ const A=SCRIPT_URL,$=id=>document.getElementById(id),Q=(s,r=document)=>r.querySe
 const E=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const isAdm=()=>currentUser&&currentUser.role==='admin';
 const toast=(m,ok=1)=>{const d=document.createElement('div');d.className='fixed bottom-5 left-1/2 -translate-x-1/2 z-[95] px-4 py-2.5 rounded-xl text-xs font-bold text-white shadow-lg max-w-[92vw] '+(ok?'bg-emerald-600':'bg-red-600');d.textContent=m;document.body.appendChild(d);setTimeout(()=>d.remove(),ok?2600:4500)};
-const post=async p=>{const r=await(await fetch(A,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...p,token:localStorage.getItem('wpTok')||''})})).json();if(r.ok===undefined)throw new Error('Server belum memuat modul Inspeksi Kendaraan. Tempel Code.gs terbaru lalu Deploy > New version.');if(!r.ok&&/Sesi/.test(r.msg||'')){setTimeout(()=>{alert('Sesi berakhir. Silakan login kembali.');handleLogout()},200)}return r};
+const post=async p=>{const r=await(await fetch(A,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...p,token:localStorage.getItem('wpTok')||''})})).json();if(r.mustChange&&window.passUi)window.passUi(true);if(r.ok===undefined)throw new Error('Server belum memuat modul Inspeksi Kendaraan. Tempel Code.gs terbaru lalu Deploy > New version.');if(!r.ok&&/Sesi/.test(r.msg||'')){setTimeout(()=>{alert('Sesi berakhir. Silakan login kembali.');handleLogout()},200)}return r};
 const call=async p=>{const r=await post(p);if(!r.ok)throw new Error(r.msg||'Gagal');return r};
 {const st=document.createElement('style');st.textContent='.vb input:checked+span{color:#fff!important;background:var(--c)!important;border-color:var(--c)!important}.vmiss{outline:2px solid #dc2626!important;outline-offset:1px;background-color:#fef2f2!important;border-radius:.6rem}';document.head.appendChild(st)}
 const CARD='bg-white rounded-2xl shadow-lg p-4 md:p-5 border border-slate-100 space-y-3',INP='w-full border rounded-lg px-2.5 py-1.5 bg-white',LB='block font-semibold text-slate-600 mb-1';
@@ -4925,7 +5043,7 @@ const A=SCRIPT_URL,$=id=>document.getElementById(id),Q=(s,r=document)=>r.querySe
 const E=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const isAdm=()=>currentUser&&currentUser.role==='admin';
 const toast=(m,ok=1)=>{const d=document.createElement('div');d.className='fixed bottom-5 left-1/2 -translate-x-1/2 z-[95] px-4 py-2.5 rounded-xl text-xs font-bold text-white shadow-lg max-w-[92vw] '+(ok?'bg-emerald-600':'bg-red-600');d.textContent=m;document.body.appendChild(d);setTimeout(()=>d.remove(),ok?2600:5000)};
-const post=async p=>{const r=await(await fetch(A,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...p,token:localStorage.getItem('wpTok')||''})})).json();if(r.ok===undefined)throw new Error('Server belum memuat modul Laporan Bulanan. Tempel Code.gs terbaru lalu Deploy > New version.');if(!r.ok&&/Sesi/.test(r.msg||'')){setTimeout(()=>{alert('Sesi berakhir. Silakan login kembali.');handleLogout()},200)}return r};
+const post=async p=>{const r=await(await fetch(A,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...p,token:localStorage.getItem('wpTok')||''})})).json();if(r.mustChange&&window.passUi)window.passUi(true);if(r.ok===undefined)throw new Error('Server belum memuat modul Laporan Bulanan. Tempel Code.gs terbaru lalu Deploy > New version.');if(!r.ok&&/Sesi/.test(r.msg||'')){setTimeout(()=>{alert('Sesi berakhir. Silakan login kembali.');handleLogout()},200)}return r};
 const call=async p=>{const r=await post(p);if(!r.ok)throw new Error(r.msg||'Gagal');return r};
 {const st=document.createElement('style');st.textContent='.lmiss{outline:2px solid #dc2626!important;outline-offset:1px;background-color:#fef2f2!important}';document.head.appendChild(st)}
 const CARD='bg-white rounded-2xl shadow-lg p-4 md:p-5 border border-slate-100 space-y-3',INP='w-full border rounded-lg px-2.5 py-1.5 bg-white',LB='block font-semibold text-slate-600 mb-1',BTN='px-3 py-1.5 rounded-lg font-bold';
@@ -5111,21 +5229,21 @@ const A=SCRIPT_URL,$=id=>document.getElementById(id);
 const E=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const isAdm=()=>currentUser&&currentUser.role==='admin';
 const toast=(m,ok=1)=>{const d=document.createElement('div');d.className='fixed bottom-5 left-1/2 -translate-x-1/2 z-[95] px-4 py-2.5 rounded-xl text-xs font-bold text-white shadow-lg max-w-[92vw] '+(ok?'bg-emerald-600':'bg-red-600');d.textContent=m;document.body.appendChild(d);setTimeout(()=>d.remove(),ok?2600:5000)};
-const post=async p=>{const r=await(await fetch(A,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...p,token:localStorage.getItem('wpTok')||''})})).json();if(r.ok===undefined)throw new Error('Server belum diperbarui. Tempel Code.gs terbaru lalu Deploy > New version.');if(!r.ok&&/Sesi/.test(r.msg||'')){setTimeout(()=>{alert('Sesi berakhir. Silakan login kembali.');handleLogout()},200)}return r};
+const post=async p=>{const r=await(await fetch(A,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...p,token:localStorage.getItem('wpTok')||''})})).json();if(r.mustChange&&window.passUi)window.passUi(true);if(r.ok===undefined)throw new Error('Server belum diperbarui. Tempel Code.gs terbaru lalu Deploy > New version.');if(!r.ok&&/Sesi/.test(r.msg||'')){setTimeout(()=>{alert('Sesi berakhir. Silakan login kembali.');handleLogout()},200)}return r};
 const call=async p=>{const r=await post(p);if(!r.ok)throw new Error(r.msg||'Gagal');return r};
 const CARD='bg-white rounded-2xl shadow-lg p-4 md:p-5 border border-slate-100 space-y-3',INP='w-full border rounded-lg px-2.5 py-1.5 bg-white',LB='block font-semibold text-slate-600 mb-1',BTN='px-3 py-1.5 rounded-lg font-bold';
 const dtT=s=>s?new Date(s).toLocaleString('id-ID',{timeZone:'Asia/Jakarta',day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',hour12:false}).replace(/\./g,':'):'-';
 function modal(h){if(!$('pModal'))document.body.insertAdjacentHTML('beforeend','<div id="pModal" class="hidden fixed inset-0 z-[85] flex items-center justify-center bg-black/60 px-2"><div id="pModalB" class="bg-white rounded-2xl shadow-2xl w-full max-w-sm max-h-[92vh] overflow-y-auto p-4 space-y-3 text-xs"></div></div>');$('pModalB').innerHTML=h;$('pModal').classList.remove('hidden')}
 window.passClose=()=>{const m=$('pModal');if(m)m.classList.add('hidden')};
 /* ---------- karyawan: ganti password sendiri ---------- */
-window.passUi=()=>{if(!currentUser||currentUser.kind!=='karyawan')return;
- modal(`<b class="text-sm">🔑 Ganti Password</b><p class="text-slate-600">Akun: <b>${E(currentUser.name||'')}</b></p><p class="text-slate-500">Password awal adalah nomor register. Setelah diganti, password awal tidak berlaku lagi. Jika lupa password, hubungi admin K3LH untuk direset.</p>
- <div><label class="${LB}">Password lama *</label><input id="pOld" type="password" autocomplete="current-password" class="${INP}"></div><div><label class="${LB}">Password baru * <span class="font-normal text-slate-400">(6–40 karakter)</span></label><input id="pNew" type="password" autocomplete="new-password" class="${INP}"></div><div><label class="${LB}">Ulangi password baru *</label><input id="pNew2" type="password" autocomplete="new-password" class="${INP}"></div>
+window.passUi=(force)=>{if(!currentUser||currentUser.kind!=='karyawan')return;force=force===true;if(force&&document.getElementById('pOld')&&!document.getElementById('pModal').classList.contains('hidden'))return;window.__pwForce=force;
+ modal(`<b class="text-sm">🔑 Ganti Password</b>${force?'<p class="text-red-700 font-bold">⚠️ Anda masih memakai password awal/sementara. Wajib ganti password sebelum memakai aplikasi.</p>':''}<p class="text-slate-600">Akun: <b>${E(currentUser.name||'')}</b></p><p class="text-slate-500">Password awal adalah nomor register. Setelah diganti, password awal tidak berlaku lagi. Jika lupa password, hubungi admin K3LH untuk direset.</p>
+ <div><label class="${LB}">Password lama *</label><input id="pOld" type="password" autocomplete="current-password" class="${INP}"></div><div><label class="${LB}">Password baru * <span class="font-normal text-slate-400">(8–40 karakter, huruf dan angka)</span></label><input id="pNew" type="password" autocomplete="new-password" class="${INP}"></div><div><label class="${LB}">Ulangi password baru *</label><input id="pNew2" type="password" autocomplete="new-password" class="${INP}"></div>
  <label class="flex items-center gap-2"><input type="checkbox" onchange="['pOld','pNew','pNew2'].forEach(i=>document.getElementById(i).type=this.checked?'text':'password')"> Tampilkan password</label>
- <div class="flex gap-2"><button id="pBtn" onclick="passSave()" class="${BTN} bg-red-700 text-white">💾 Simpan Password</button><button onclick="passClose()" class="${BTN} bg-slate-100">Batal</button></div>`)};
+ <div class="flex gap-2"><button id="pBtn" onclick="passSave()" class="${BTN} bg-red-700 text-white">💾 Simpan Password</button>${force?'':`<button onclick="passClose()" class="${BTN} bg-slate-100">Batal</button>`}</div>`)};
 window.passSave=async()=>{const o=$('pOld').value.trim(),n=$('pNew').value.trim(),n2=$('pNew2').value.trim();
- if(!o)return toast('Isi password lama.',0);if(n.length<6||n.length>40)return toast('Password baru 6–40 karakter.',0);if(n!==n2)return toast('Ulangi password baru dengan benar.',0);
- const b=$('pBtn');b.disabled=true;try{await call({action:'wpPassChange',oldPass:o,newPass:n});passClose();toast('✅ Password berhasil diganti. Gunakan password baru saat login berikutnya.')}catch(e){toast(e.message,0);b.disabled=false}};
+ if(!o)return toast('Isi password lama.',0);if(n.length<8||n.length>40)return toast('Password baru 8–40 karakter.',0);if(!/[A-Za-z]/.test(n)||!/[0-9]/.test(n))return toast('Password baru harus mengandung huruf dan angka.',0);if(n!==n2)return toast('Ulangi password baru dengan benar.',0);
+ const b=$('pBtn');b.disabled=true;try{await call({action:'wpPassChange',oldPass:o,newPass:n});passClose();toast('✅ Password berhasil diganti. Gunakan password baru saat login berikutnya.');if(window.__pwForce)setTimeout(()=>location.reload(),1200)}catch(e){toast(e.message,0);b.disabled=false}};
 /* ---------- admin: kelola akun karyawan (Profil) ---------- */
 let KL=[],KQ='',KALL=false;
 window.karUi=async()=>{const mp=$('modulProfile');if(!mp||!isAdm())return;if(!$('profKar'))mp.insertAdjacentHTML('afterbegin','<div id="profKar"></div>');
@@ -5137,7 +5255,7 @@ function karRender(){$('profKar').innerHTML=`<div class="${CARD} text-xs"><h3 cl
 window.karSearch=v=>{KQ=v;const b=$('kBody');if(b)b.innerHTML=karBody()};window.karAll=()=>{KALL=true;karRender()};
 const kn=reg=>(KL.find(x=>x.reg===reg)||{}).nama||reg;
 window.karReset=async reg=>{if(!confirm('Reset password '+kn(reg)+' ke password awal (nomor register '+reg.toUpperCase()+')?'))return;try{await call({action:'wpKarReset',reg});toast('✅ Password direset ke nomor register.');karUi()}catch(e){toast(e.message,0)}};
-window.karSet=async reg=>{const p=prompt('Password sementara untuk '+kn(reg)+' (6–40 karakter).\nSampaikan kepada yang bersangkutan dan minta segera menggantinya.');if(p===null)return;try{await call({action:'wpKarSetPass',reg,pass:p});toast('✅ Password sementara ditetapkan.');karUi()}catch(e){toast(e.message,0)}};
+window.karSet=async reg=>{const p=prompt('Password sementara untuk '+kn(reg)+' (8–40 karakter, huruf dan angka).\nKaryawan akan diminta menggantinya saat login berikutnya.');if(p===null)return;try{await call({action:'wpKarSetPass',reg,pass:p});toast('✅ Password sementara ditetapkan.');karUi()}catch(e){toast(e.message,0)}};
 window.karActive=async(reg,on)=>{if(!confirm((on?'Aktifkan':'Nonaktifkan')+' akun '+kn(reg)+'?'))return;try{await call({action:'wpKarActive',reg,aktif:on});karUi()}catch(e){toast(e.message,0)}};
 window.karAdd=async()=>{try{await call({action:'wpKarAdd',reg:$('kaReg').value,nama:$('kaNama').value});toast('✅ Karyawan ditambahkan (password awal = nomor register).');karUi()}catch(e){toast(e.message,0)}};
 })();
@@ -5210,7 +5328,7 @@ const $=id=>document.getElementById(id),E=s=>String(s==null?'':s).replace(/[&<>"
 const pad=n=>String(n).padStart(2,'0');
 const dt=s=>{const d=new Date(s);return isNaN(d)?'-':`${pad(d.getDate())}/${pad(d.getMonth()+1)}/${d.getFullYear()} ${pad(d.getHours())}.${pad(d.getMinutes())} WIB`};
 const dd=s=>{const d=new Date(s);return isNaN(d)?'-':`${pad(d.getDate())}/${pad(d.getMonth()+1)}/${d.getFullYear()}`};
-const post=async p=>{const r=await(await fetch(SCRIPT_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...p,token:localStorage.getItem('wpTok')||''})})).json();if(r.ok===undefined)throw new Error('Server belum diperbarui. Tempel Code.gs terbaru lalu Deploy > New version.');if(!r.ok&&/Sesi/.test(r.msg||'')){setTimeout(()=>{alert('Sesi berakhir. Silakan login kembali.');handleLogout()},200)}if(!r.ok)throw new Error(r.msg||'Gagal.');return r};
+const post=async p=>{const r=await(await fetch(SCRIPT_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...p,token:localStorage.getItem('wpTok')||''})})).json();if(r.mustChange&&window.passUi)window.passUi(true);if(r.ok===undefined)throw new Error('Server belum diperbarui. Tempel Code.gs terbaru lalu Deploy > New version.');if(!r.ok&&/Sesi/.test(r.msg||'')){setTimeout(()=>{alert('Sesi berakhir. Silakan login kembali.');handleLogout()},200)}if(!r.ok)throw new Error(r.msg||'Gagal.');return r};
 const toast=(m,ok=1)=>{const t=document.createElement('div');t.className='fixed top-16 left-1/2 -translate-x-1/2 z-[120] text-white text-xs rounded-xl shadow-2xl px-4 py-2.5 '+(ok?'bg-emerald-700':'bg-red-700');t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),3800)};
 const petugas=n=>/^Dimas Andhika \(Admin\)$/.test(String(n||''))?'Muhammad Fahrurozi (2021)':String(n||'-');
 const badge=o=>o.status==='lewat'&&o.cv?`<span class="font-bold text-red-600">Kedaluwarsa (anggota sesi ini)</span>`:o.status==='lewat'?`<span class="si-blink font-extrabold text-red-600">⚠ KEDALUWARSA (lewat ${-o.sisa} hari) — wajib induction ulang</span>`:o.status==='segera'?`<span class="font-bold text-amber-600">⏳ Berakhir ${o.sisa} hari lagi</span>`:o.status==='diperbarui'?`<span class="text-slate-400">Sudah diperbarui</span>`:`<span class="font-bold text-emerald-600">✔ Berlaku (${o.sisa} hari lagi)</span>`;
@@ -5303,7 +5421,7 @@ addEventListener('keydown',e=>{if(e.key==='Escape'){const o=document.getElementB
 /* Pengaturan akses modul (admin) + penutupan modul untuk Karyawan/Vendor */
 (()=>{
 const $=id=>document.getElementById(id),E=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const post=async p=>{const r=await(await fetch(SCRIPT_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...p,token:localStorage.getItem('wpTok')||''})})).json();if(r.ok===undefined)throw new Error('Server belum diperbarui. Tempel Code.gs terbaru lalu Deploy > New version.');if(!r.ok)throw new Error(r.msg||'Gagal.');return r};
+const post=async p=>{const r=await(await fetch(SCRIPT_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...p,token:localStorage.getItem('wpTok')||''})})).json();if(r.mustChange&&window.passUi)window.passUi(true);if(r.ok===undefined)throw new Error('Server belum diperbarui. Tempel Code.gs terbaru lalu Deploy > New version.');if(!r.ok)throw new Error(r.msg||'Gagal.');return r};
 const toast=(m,ok=1)=>{const t=document.createElement('div');t.className='fixed top-16 left-1/2 -translate-x-1/2 z-[120] text-white text-xs rounded-xl shadow-2xl px-4 py-2.5 '+(ok?'bg-emerald-700':'bg-red-700');t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),3800)};
 const MODS=[['apar','🧯 Pemeriksaan APAR',1,0],['temuan','⚠️ Temuan',1,0],['hdr','⛑️ Modul APD'],['apd_pinjam','Peminjaman APD',1,1,1],['apd_spb','Pengadaan Barang / SPB APD',1,0,1],['apd_minta','Permintaan APD',1,0,1],['apd_serah','Serah Terima APD',1,0,1],['apd_stok','Safety Stock APD',1,0,1],['wp','🧾 Work Permit & JSA',1,1],['veh','🚗 Inspeksi Kendaraan',1,0],['sop','📚 SOP & IK',1,1]];
 const APDS=['apd_pinjam','apd_spb','apd_minta','apd_serah','apd_stok'];
