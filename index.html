@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'self'">
     <meta name="referrer" content="no-referrer">
+    <meta name="color-scheme" content="light">
     <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=5">
     <title>PORTAL K3 TERPADU - PT KERTAS PADALARANG</title>
     <meta property="og:type" content="website">
@@ -15,6 +16,12 @@
     <script src="https://unpkg.com/html5-qrcode"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
     <style>
+        /* Captcha: cegah dark mode paksa browser HP mengubah iframe Turnstile jadi kotak abu-abu */
+        #loginModal, #loginModal * { color-scheme: light; }
+        #cfWidget { min-height: 65px; width: 100%; display: flex; justify-content: center; align-items: center; overflow: hidden; }
+        #cfWidget iframe { max-width: 100%; color-scheme: light; background: #fff; border-radius: 6px; }
+        #cfStatus { text-align: center; font-size: 11px; color: #64748b; min-height: 16px; }
+        #cfStatus button { color: #b91c1c; font-weight: 700; text-decoration: underline; }
         body { overflow-x: hidden; font-size: 14px; }
         .table-container { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
         img, canvas { max-width: 100%; height: auto; }
@@ -211,8 +218,8 @@
     </div>
 
     <!-- MODAL POPUP LOGIN -->
-    <div id="loginModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm px-3">
-        <div class="bg-white w-full max-w-sm md:max-w-md rounded-3xl shadow-2xl p-6 space-y-4 relative animate-in fade-in zoom-in duration-200 border border-slate-100">
+    <div id="loginModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-3 overflow-y-auto">
+        <div class="bg-white w-full max-w-sm md:max-w-md rounded-3xl shadow-2xl p-6 space-y-4 relative border border-slate-100 my-auto">
             <button onclick="closeLoginModal()" class="absolute top-4 right-4 text-slate-400 hover:text-slate-700 bg-slate-100 hover:bg-slate-200 w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm transition">✕</button>
             <div class="text-center space-y-1 pt-2">
                 <div class="inline-flex p-3 bg-red-50 text-red-600 rounded-2xl text-2xl mb-1 shadow-inner">🔐</div>
@@ -228,7 +235,8 @@
                     <label class="block font-semibold text-slate-700 mb-1">Password *</label>
                     <input type="password" id="loginPass" required placeholder="••••••••" class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-xs md:text-sm focus:ring-2 focus:ring-red-500 outline-none shadow-sm">
                 </div>
-                <div id="cfWidget" class="flex justify-center"></div>
+                <div id="cfWidget"></div>
+                <div id="cfStatus" aria-live="polite"></div>
                 <button type="submit" class="w-full bg-gradient-to-r from-red-600 to-red-700 hover:from-red-700 hover:to-red-800 text-white font-bold py-3 rounded-xl text-xs md:text-sm transition-all shadow-md transform hover:scale-[1.01]">
                     Masuk Sekarang
                 </button>
@@ -1700,13 +1708,47 @@
         // ===== CAPTCHA Cloudflare Turnstile =====
         // Isi dengan Site Key dari dashboard Cloudflare (aman publik). Kosongkan untuk menonaktifkan CAPTCHA di halaman ini.
         const TURNSTILE_SITEKEY = '0x4AAAAAAGnIfgYRSdSlw2yw';
-        let capWid = null, capTok = '';
-        function capRender() {
+        let capWid = null, capTok = '', capTimer = null;
+        function capStatus(html) { const e = document.getElementById('cfStatus'); if (e) e.innerHTML = html || ''; }
+        function capRetryHtml(msg) { return msg + ' <button type="button" onclick="capReload()">Muat ulang verifikasi</button>'; }
+        function capReload() {
+            capTok = ''; capStatus('Memuat verifikasi keamanan…');
+            const box = document.getElementById('cfWidget');
+            if (window.turnstile && capWid !== null) { try { turnstile.remove(capWid); } catch (e) {} }
+            capWid = null; if (box) box.innerHTML = '';
+            capRender(true);
+        }
+        function capRender(force) {
             if (!TURNSTILE_SITEKEY) return;
             const box = document.getElementById('cfWidget'); if (!box) return;
-            const go = () => { if (capWid !== null || !window.turnstile) return; capWid = turnstile.render(box, { sitekey: TURNSTILE_SITEKEY, language: 'id', callback: t => { capTok = t; }, 'expired-callback': () => { capTok = ''; }, 'error-callback': () => { capTok = ''; } }); };
+            clearTimeout(capTimer);
+            // Bila 15 detik belum ada token, tampilkan tombol muat ulang (jaringan lambat / script terblokir)
+            capTimer = setTimeout(() => { if (!capTok) capStatus(capRetryHtml('Verifikasi belum muncul atau belum selesai.')); }, 15000);
+            const go = () => {
+                if (capWid !== null || !window.turnstile) return;
+                try {
+                    capWid = turnstile.render(box, {
+                        sitekey: TURNSTILE_SITEKEY, language: 'id',
+                        theme: 'light', size: 'normal', appearance: 'always',
+                        retry: 'auto', 'retry-interval': 4000, 'refresh-expired': 'auto',
+                        callback: t => { capTok = t; capStatus(''); clearTimeout(capTimer); },
+                        'expired-callback': () => { capTok = ''; capStatus(capRetryHtml('Verifikasi kedaluwarsa.')); },
+                        'timeout-callback': () => { capTok = ''; capStatus(capRetryHtml('Verifikasi kehabisan waktu.')); },
+                        'error-callback': () => { capTok = ''; capStatus(capRetryHtml('Verifikasi gagal dimuat. Periksa koneksi internet.')); return true; }
+                    });
+                } catch (e) { capStatus(capRetryHtml('Verifikasi gagal ditampilkan.')); }
+            };
             if (window.turnstile) return go();
-            if (!document.getElementById('cfScript')) { const s = document.createElement('script'); s.id = 'cfScript'; s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'; s.async = true; s.onload = go; document.head.appendChild(s); }
+            capStatus('Memuat verifikasi keamanan…');
+            let s = document.getElementById('cfScript');
+            if (s && force) { s.remove(); s = null; }
+            if (!s) {
+                s = document.createElement('script'); s.id = 'cfScript';
+                s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'; s.async = true;
+                s.onload = go;
+                s.onerror = () => { capStatus(capRetryHtml('Layanan verifikasi tidak dapat dijangkau (jaringan/DNS memblokir Cloudflare).')); };
+                document.head.appendChild(s);
+            }
         }
         function capReset() { capTok = ''; if (window.turnstile && capWid !== null) { try { turnstile.reset(capWid); } catch (e) {} } }
 
@@ -1714,7 +1756,7 @@
             event.preventDefault();
             const u = document.getElementById('loginUser').value.trim();
             const p = document.getElementById('loginPass').value.trim();
-            if (TURNSTILE_SITEKEY && !capTok) { alert('Verifikasi keamanan masih berjalan. Tunggu sebentar sampai selesai, lalu tekan Masuk lagi.'); return; }
+            if (TURNSTILE_SITEKEY && !capTok) { alert('Verifikasi keamanan belum selesai. Tunggu hingga centang hijau muncul, lalu tekan Masuk lagi. Bila kotak verifikasi kosong, tekan "Muat ulang verifikasi" di bawah kotak.'); if (!document.querySelector('#cfWidget iframe')) capStatus(capRetryHtml('Kotak verifikasi belum muncul.')); return; }
             const btn = event.submitter || null; const btnTxt = btn ? btn.textContent : ''; if (btn) { btn.disabled = true; btn.textContent = 'Memproses…'; }
             try {
                 const r = await (await fetch(SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'appLogin', username: u, password: p, cfToken: capTok, dev: navigator.userAgent }) })).json(); capReset();
