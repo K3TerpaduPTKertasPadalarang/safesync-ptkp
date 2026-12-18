@@ -4413,6 +4413,29 @@ function buildForm(){
  <div id="wpErr" class="hidden border border-red-300 bg-red-50 text-red-700 rounded-xl p-3"></div><p class="text-[11px] text-slate-500">Kolom bertanda * wajib diisi. Kolom lain bersifat opsional.</p><button id="wpSend" onclick="wpSubmit()" class="w-full bg-gradient-to-r from-red-600 to-red-700 text-white font-bold py-3 rounded-xl shadow-md">Ajukan Work Permit + JSA</button></div>`;
  for(let i=0;i<4;i++)jsAdd();$('wpTgl').value=new Date().toISOString().slice(0,10);Q('[data-nm="pp"],[data-nm="jsa_pp"]',$('wpForm')).forEach(i=>{i.placeholder='Nama terang *';if(!i.value)i.value=myNm()});wpTipeInit()}
 window.jsAdd=()=>{const n=$('jsRows').children.length+1,d=document.createElement('div');d.className='grid grid-cols-2 md:grid-cols-6 gap-2 items-start border rounded-xl p-2 bg-slate-50';d.innerHTML=`<b class="pt-2">No. ${n}</b>`+['Tahap Pekerjaan','Potensi Bahaya','Risiko','Upaya Pengendalian','Tanggung Jawab'].map(p=>`<textarea rows="2" placeholder="${p}" class="js border rounded px-2 py-1"></textarea>`).join('');$('jsRows').appendChild(d)};
+function jsaGrow(t){t.style.height='auto';t.style.height=Math.min(t.scrollHeight+2,320)+'px'}
+function jsaApply(data,mode){
+ const box=$('jsRows');if(!box)return;
+ if(mode==='replace')[...box.children].forEach(r=>[...Q('.js',r)].forEach(t=>t.value=''));
+ const empty=()=>[...box.children].find(r=>![...Q('.js',r)].some(t=>t.value.trim()));
+ data.rows.forEach(v=>{let r=empty();if(!r){jsAdd();r=box.lastElementChild}[...Q('.js',r)].forEach((t,c)=>{t.value=v[c]||''})});
+ [...Q('.js',box)].forEach(jsaGrow);
+ const k=$('jsKerja');if(k&&data.pekerjaan&&(mode==='replace'||!k.value.trim()))k.value=data.pekerjaan;
+ try{box.scrollIntoView({behavior:'smooth',block:'start'})}catch(e){}
+ toast('Tabel JSA terisi '+data.rows.length+' tahap'+(data.over?' (maksimal 40 tahap)':'')+'. Periksa dan sesuaikan sebelum diajukan.',1)}
+function jsaAsk(n,cb){const o=document.createElement('div');o.className='fixed inset-0 z-[300] bg-black/60 flex items-center justify-center p-4';
+ o.innerHTML=`<div class="bg-white text-slate-800 rounded-2xl p-4 max-w-sm w-full space-y-3 text-xs shadow-2xl"><h3 class="font-bold text-sm">Tabel JSA sudah berisi ${n} tahap</h3><p class="text-slate-600">Pilih cara memasukkan hasil dari Tanya K3.</p><div class="flex flex-col gap-2"><button type="button" data-m="replace" class="px-3 py-2 rounded-xl bg-red-700 text-white font-bold">Ganti isi tabel</button><button type="button" data-m="append" class="px-3 py-2 rounded-xl bg-slate-800 text-white font-bold">Tambahkan di bawahnya</button><button type="button" data-m="" class="px-3 py-2 rounded-xl bg-slate-100 font-bold">Batal</button></div></div>`;
+ o.onclick=e=>{const b=e.target.closest('button');if(!b&&e.target!==o)return;o.remove();if(b&&b.dataset.m)cb(b.dataset.m)};document.body.appendChild(o)}
+window.jsaImport=data=>{
+ if(!data||!data.rows||!data.rows.length)return;
+ if(isAdm())return toast('Akun admin tidak membuat Work Permit. Gunakan akun karyawan atau vendor pelaksana.',0);
+ const mw=$('modulWp'),open=mw&&!mw.classList.contains('hidden');
+ if(!(open&&$('jsRows')))switchModule('wp');else wpTab(0);
+ if(!$('jsRows'))return toast('Form Work Permit & JSA belum tersedia untuk akun ini.',0);
+ wpTab(0);
+ const n=[...$('jsRows').children].filter(r=>[...Q('.js',r)].some(t=>t.value.trim())).length;
+ if(!n)return jsaApply(data,'replace');
+ jsaAsk(n,m=>jsaApply(data,m))};
 let wpRev='',wpEditAdm='',WL=[];
 const regOk=s=>{s=String(s).trim().toLowerCase();return /^\d{4}$/.test(s)&&+s>=1700&&+s<=2100||/^p(17[1-9]|18[0-5])$/.test(s)};
 const val=id=>$(id).value.trim(),ckd=c=>[...Q('.'+c)].filter(x=>x.checked).map(x=>+x.value);
@@ -5604,6 +5627,7 @@ html.k3-dark .k3c-b.a a{color:#93c5fd}
 .k3-tw th{background:rgba(185,28,28,.12);font-weight:800}
 .k3c-cp{margin-top:6px;border:1px solid var(--c-bd);background:transparent;color:var(--c-mu);font-size:10px;font-weight:700;border-radius:8px;padding:2px 8px;cursor:pointer}
 .k3c-cp:hover{background:rgba(100,116,139,.15)}
+.k3c-jsaw{margin-top:8px}.k3c-jsa{display:block;width:100%;border:0;background:#b91c1c;color:#fff;font-size:12px;font-weight:700;border-radius:10px;padding:8px 10px;cursor:pointer}.k3c-jsa:hover{background:#991b1b}.k3c-jsah{margin-top:4px;font-size:10px;color:var(--c-mu)}
 .k3c-dots span{display:inline-block;width:6px;height:6px;margin:0 2px;border-radius:9999px;background:var(--c-mu);animation:k3d 1s infinite}
 .k3c-dots span:nth-child(2){animation-delay:.15s}.k3c-dots span:nth-child(3){animation-delay:.3s}
 @keyframes k3d{0%,80%,100%{opacity:.25;transform:translateY(0)}40%{opacity:1;transform:translateY(-3px)}}
@@ -5841,6 +5865,29 @@ function applyLang(){
 const isOpen=()=>chat.classList.contains('on');
 const save=()=>{try{sessionStorage.setItem('k3_chat',JSON.stringify(MSGS.slice(-30)))}catch(e){}};
 function scrollEnd(){const m=$('k3cMsgs');m.scrollTop=m.scrollHeight}
+function jsaClean(s){return String(s||'').replace(/<br\s*\/?>/gi,'; ').replace(/\*\*|__|`/g,'').replace(/\s*\n\s*/g,' ').replace(/\s{2,}/g,' ').trim()}
+function jsaSplit(line){let t=String(line).trim();if(t.charAt(0)==='|')t=t.slice(1);if(t.charAt(t.length-1)==='|')t=t.slice(0,-1);return t.split('\\|').join('\u0001').split('|').map(c=>jsaClean(c.split('\u0001').join('|')))}
+function jsaParse(txt){
+ txt=String(txt||'');const L=txt.split('\n');let rows=null;
+ for(let i=0;i<L.length&&!rows;i++){
+  if(!/^\s*\|/.test(L[i]))continue;let j=i;while(j<L.length&&/^\s*\|/.test(L[j]))j++;
+  const blk=L.slice(i,j);i=j-1;if(blk.length<3||!/^[\s|:\-]+$/.test(blk[1]))continue;
+  const H=jsaSplit(blk[0]).map(x=>x.toLowerCase()),used=[],ix={},f=re=>{const k=H.findIndex((h,n)=>!used.includes(n)&&re.test(h));if(k>=0)used.push(k);return k};
+  ix.t=f(/tahap|langkah|urutan|kegiatan|aktivitas|uraian|pekerjaan/);ix.b=f(/bahaya|hazard/);ix.r=f(/risiko|resiko|risk|dampak/);ix.p=f(/pengendali|kontrol|control|mitigasi|pencegahan/);ix.g=f(/tanggung|penanggung|pic|responsib/);
+  if(ix.t<0||ix.b<0||ix.p<0)continue;
+  const R=blk.slice(2).map(l=>{const c=jsaSplit(l);return [ix.t,ix.b,ix.r,ix.p,ix.g].map(k=>k>=0?(c[k]||''):'')}).filter(r=>r.some(x=>x));
+  if(R.length)rows=R;
+ }
+ if(!rows)return null;
+ const mm=txt.match(/^[ \t>*#_-]*(?:nama\s+)?pekerjaan\s*[:：]\s*(.+)$/im);
+ return {pekerjaan:mm?jsaClean(mm[1]).slice(0,120):'',rows:rows.slice(0,40),over:rows.length>40};
+}
+function jsaBtn(J){
+ const w=document.createElement('div');w.className='k3c-jsaw';const b=document.createElement('button');b.type='button';b.className='k3c-jsa';
+ b.textContent=LANG==='en'?'📋 Copy to JSA table':'📋 Salin ke Tabel JSA';
+ const h=document.createElement('div');h.className='k3c-jsah';h.textContent=LANG==='en'?'Review and adjust to actual field conditions before submitting.':'Periksa dan sesuaikan dengan kondisi lapangan sebelum diajukan.';
+ b.onclick=()=>{if(typeof window.jsaImport!=='function'){alert(LANG==='en'?'The Work Permit & JSA form is not available.':'Form Work Permit & JSA belum tersedia.');return}closeChat();setTimeout(()=>window.jsaImport(J),80)};
+ w.appendChild(b);w.appendChild(h);return w}
 function bubble(m,i){
  const d=document.createElement('div');d.className='k3c-b '+(m.r==='u'?'u':'a');
  if(m.r==='u'){if(m.im&&m.im.length){const th=document.createElement('div');th.className='k3c-th';m.im.forEach(u=>{const i=document.createElement('img');i.src=u;th.appendChild(i)});d.appendChild(th)}d.appendChild(document.createTextNode(m.t))}
@@ -5848,7 +5895,7 @@ function bubble(m,i){
   b.onclick=()=>{const done=()=>{b.textContent=tr('copied');setTimeout(()=>b.textContent=tr('copy'),1600)};
    if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(m.t).then(done,()=>fb());else fb();
    function fb(){const ta=document.createElement('textarea');ta.value=m.t;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();try{document.execCommand('copy');done()}catch(e){}ta.remove()}};
-  d.appendChild(b)}
+  d.appendChild(b);const J=jsaParse(m.t);if(J)d.appendChild(jsaBtn(J))}
  return d;
 }
 function renderMsgs(){
@@ -6550,7 +6597,8 @@ window.opsReload=()=>window.apdOps(CUR);
 
 /* ---------- Permintaan ---------- */
 async function pmView(){
- $('pmMain').innerHTML=`<div class="${card}">${head('📝 Permintaan APD',isAdm()?'Pantau dan setujui permintaan APD dari karyawan.':'Ajukan permintaan APD dan pantau statusnya di sini.',(isAdm()?`<button onclick="opSpbForm()" class="${bR}">🧾 Buat SPB dari Permintaan</button><button onclick="opGdgForm()" class="${bD}">📥 Terima Barang Gudang</button><button onclick="dpList()" class="${bD}">📋 Daftar Penerima APD</button><button onclick="opTpl('pm')" class="${bA}">🖨️ Template Cetak</button><button onclick="opUndoDel()" class="${bA}" title="Kembalikan permintaan yang terakhir dihapus (Ctrl+Z)">↩ Urungkan Hapus</button><button onclick="opCompact()" class="${bA}" title="Susun ulang nomor PM agar berurutan tanpa celah">🔢 Rapikan Nomor</button>`:`<button onclick="pmForm()" class="${bR}">➕ Buat Permintaan</button>`)+`<button onclick="opsReload()" class="${bD}">🔄 Muat Ulang</button>`)}
+ if(isAdm())MENU.pmTools=[['🖨️','Template Cetak','',()=>opTpl('pm')],['↩️','Urungkan Hapus (Ctrl+Z)','',()=>opUndoDel()],['🔢','Rapikan Nomor','',()=>opCompact()]];
+ $('pmMain').innerHTML=`<div class="${card}">${head('📝 Permintaan APD',isAdm()?'Pantau dan setujui permintaan APD dari karyawan.':'Ajukan permintaan APD dan pantau statusnya di sini.',(isAdm()?`<button onclick="opSpbForm()" class="${bR}">🧾 Buat SPB dari Permintaan</button><button onclick="opGdgForm()" class="${bD}">📥 Terima Barang Gudang</button><button onclick="dpList()" class="${bD}">📋 Daftar Penerima APD</button><button onclick="opMenu(event,'pmTools')" class="${bA}" title="Template cetak, urungkan hapus, rapikan nomor">⚙️ Pengaturan ▾</button>`:`<button onclick="pmForm()" class="${bR}">➕ Buat Permintaan</button>`)+`<button onclick="opsReload()" class="${bD}">🔄 Muat Ulang</button>`)}
  <div id="pmInfo"></div><input id="pmQ" oninput="pmRows()" placeholder="Cari nomor, nama, departemen, APD, atau status" class="${inp}">${tbl(['No. Permintaan','Tanggal','Pemohon','Barang','Status & Progres','Aksi'],'pmRows',940)}</div>`;
  if(PM.length)pmRows();if(!SSL.length)loadSS();await loadPM();pmRows();const mn=PM.filter(r=>r.minta&&r.minta.reg===myReg()&&r.status==='Diverifikasi').length;if(mn&&!isAdm())$('pmInfo').innerHTML=`<div class="bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 text-xs text-amber-800">Ada <b>${mn}</b> permintaan APD yang menunggu persetujuan Anda. Klik ikon ⋮ pada baris terkait, lalu pilih “Setujui &amp; paraf”.</div>`;pmStokInfo()}
 const stepC=(on,t,sub,act)=>`<div ${act?`onclick="${act}" title="Klik untuk melihat rincian barang" `:''}class="flex flex-col items-center min-w-[58px]${act?' cursor-pointer hover:opacity-70 underline decoration-dotted':''}"><span class="w-5 h-5 rounded-full text-[10px] font-bold flex items-center justify-center ${on==='done'?'bg-emerald-500 text-white':on==='part'?'bg-amber-400 text-white':'bg-slate-200 text-slate-400'}">${on==='done'?'✓':on==='part'?'…':'•'}</span><span class="text-[10px] leading-tight text-center ${on?'text-slate-700':'text-slate-400'}">${t}</span>${sub?`<span class="text-[9px] text-slate-400 text-center leading-tight">${sub}</span>`:''}</div>`;
