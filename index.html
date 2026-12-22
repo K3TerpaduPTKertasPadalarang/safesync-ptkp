@@ -7087,17 +7087,19 @@ window.setupNavigation=function(){SN.apply(this,arguments);const nav=$('navButto
 <script id="apar-sim-js">
 /* ===== Simulasi interaktif APAR (powder cartridge/manometer dan CO2; 6 kg portabel dan 20 kg troli) ===== */
 (function(){
-var W=960,H=540,FLOOR=470,NOZ=46,PAN=30,PPM=56,RK=0.752;
+var W=960,H=540,FLOOR=470,NOZ=46,PPM=56,RK=0.752;
 var MD={
- pow6:{ag:'pow',bw:104,bh:200,wheel:0,dur:17,reach:5.8,near:0,fire:{n:5,fw:130,fh:120,fx:650}},
- pow20:{ag:'pow',bw:136,bh:250,wheel:1,dur:40,reach:7,near:5.5,fire:{n:6,fw:170,fh:155,fx:850}},
- co6:{ag:'co2',bw:76,bh:215,wheel:0,dur:15,reach:2.4,near:0,fire:{n:3,fw:70,fh:90,fx:680}},
- co20:{ag:'co2',bw:104,bh:245,wheel:1,dur:40,reach:4.6,near:3.4,fire:{n:5,fw:140,fh:130,fx:770}}};
-var cfg={kind:'cart',size:6},st={},modal=null,cv=null,ctx=null,dpr=1,raf=0,last=0,idleTm=0,lastAct=0,prevOv='',flashMsg='',flashUntil=0,showLb=true,msgKey='',cssOn=false,tick=0,stepSig='';
+ pow6:{ag:'pow',bw:104,bh:200,wheel:0,dur:20,reach:6.3,near:0,fire:{n:5,fw:120,fh:120,fx:650}},
+ pow20:{ag:'pow',bw:136,bh:250,wheel:1,dur:40,reach:8,near:4.5,fire:{n:6,fw:150,fh:150,fx:850}},
+ co6:{ag:'co2',bw:76,bh:215,wheel:0,dur:15,reach:2.4,near:0,fire:{n:3,fw:60,fh:90,fx:680}},
+ co20:{ag:'co2',bw:104,bh:245,wheel:1,dur:40,reach:4.6,near:2.6,fire:{n:4,fw:110,fh:125,fx:770}}};
+var FU={A:{h:30,hf:1.1,wf:1,tag:'#f8fafc',nm:'Kelas A',sub:'bahan padat biasa: kayu, kertas, kain'},B:{h:30,hf:0.85,wf:1.25,tag:'#facc15',nm:'Kelas B',sub:'cairan mudah terbakar: oli, solar, cat'},C:{h:62,hf:0.9,wf:0.9,tag:'#3b82f6',nm:'Kelas C',sub:'panel dan peralatan listrik bertegangan'}};
+var cfg={kind:'cart',size:6,fuel:'A'},st={},modal=null,cv=null,ctx=null,dpr=1,raf=0,last=0,idleTm=0,lastAct=0,prevOv='',flashMsg='',flashUntil=0,showLb=true,msgKey='',cssOn=false,tick=0,stepSig='';
 var $=function(id){return document.getElementById(id)};
 function rnd(a,b){return a+Math.random()*(b-a)}
 function clamp(v,a,b){return v<a?a:(v>b?b:v)}
 function mk(){return MD[(cfg.kind==='co2'?'co':'pow')+cfg.size]}
+function baseY(){return FLOOR-FU[cfg.fuel].h}
 function front(){var f=mk().fire;return f.fx-f.fw/2}
 function geo(){var m=mk(),bw=m.bw,bh=m.bh,lift=m.wheel?18:0,bx=110+st.ox,by=FLOOR-lift-bh,vh=34,vy=by-vh,vx=bx+bw*0.25,vw=bw*0.5;
  return {m:m,bx:bx,by:by,bw:bw,bh:bh,vx:vx,vy:vy,vw:vw,vh:vh,lx:bx+bw*0.06,ly:vy-13,lw:bw*0.88,lh:10,px:bx+bw*0.97,py:vy+5,hx:vx+vw,hy:vy+vh*0.75,rx:bx+bw+(m.wheel?170:125),ry:by+(m.wheel?80:60)}}
@@ -7108,8 +7110,8 @@ function noz(){var g=geo(),w=g.m.wheel,co=cfg.kind==='co2',len=co?56:NOZ,bx,by,t
 function dist(){var g=geo();return (front()-(g.rx+NOZ))/PPM}
 function maxOx(){var m=mk();return Math.max(0,front()-45-(110+m.bw+(m.wheel?170:125)+NOZ))}
 function reset(){var m=mk(),f=m.fire,cw=f.fw/f.n,i;
- st={ox:0,mv:0,pin:false,pierce:false,valve:false,hose:false,near:!m.near,pressure:0,remaining:1,holding:false,spraying:false,ax:f.fx-40,ay:FLOOR-PAN-20,t:0,t0:null,acc:0,done:false,out:false,res:'',fire:[],parts:[],smoke:[],hitLow:0,hitHigh:0,tEnd:0,tip:''};
- for(i=0;i<f.n;i++)st.fire.push({h:1,cx:f.fx-f.fw/2+cw*(i+0.5),h0:f.fh*(1-0.35*Math.abs(i-(f.n-1)/2)/Math.max(1,(f.n-1)/2)),seed:i*1.7});
+ st={ox:0,mv:0,pin:false,pierce:false,valve:false,hose:false,near:!m.near,pressure:0,remaining:1,holding:false,spraying:false,ax:f.fx-40,ay:baseY()-20,t:0,t0:null,acc:0,done:false,out:false,res:'',fire:[],parts:[],smoke:[],hitLow:0,hitHigh:0,tEnd:0,tip:'',rfAt:null,reflashed:false};
+ for(i=0;i<f.n;i++)st.fire.push({h:1,cx:f.fx-f.fw/2+cw*(i+0.5),h0:f.fh*FU[cfg.fuel].hf*(1-0.35*Math.abs(i-(f.n-1)/2)/Math.max(1,(f.n-1)/2)),seed:i*1.7});
  flashMsg='';flashUntil=0;msgKey='';stepSig=''}
 function stepList(){var m=mk(),w=!!m.wheel,co=cfg.kind==='co2',ca=cfg.kind==='cart',L=[],nm=String(m.near).replace('.',',');
  if(w)L.push({id:'near',label:'',txt:'Dorong troli mendekat ke api sampai jarak sekitar '+nm+' m. Tahan tombol Maju atau panah kanan. Troli dijalankan dalam posisi tegak.',done:function(){return st.near}});
@@ -7135,17 +7137,18 @@ function stageMsg(){
  if(st.out)return {k:'ok',t:'✅ Api padam dalam '+st.res+'.'+st.tip};
  if(st.done)return {k:'warn',t:'⚠️ Isi APAR habis dan api belum padam. Pada api nyata, mundur ke tempat aman dan hubungi tim tanggap darurat. Tekan Ulangi untuk mencoba lagi.'};
  var L=stepList(),i,m=mk(),nn;
- for(i=0;i<L.length;i++)if(!L[i].done())return {k:'info',t:'Langkah '+(i+1)+': '+L[i].txt};
+ if(st.rfAt!=null)return {k:'info',t:'Api tampak padam… perhatikan bara yang masih menyala.'};
+ for(i=0;i<L.length;i++)if(!L[i].done())return {k:'info',t:(i===0&&cfg.fuel==='C'?'Api listrik: putuskan sumber listrik bila aman. ':'')+'Langkah '+(i+1)+': '+L[i].txt};
  if(cfg.kind==='cart'&&st.pressure<1)return {k:'info',t:'Gas mengalir ke dalam tabung, tekanan sedang terbentuk…'};
  nn=L.length+1;
  if(cfg.kind==='co2'&&m.wheel)return {k:'info',t:'CO₂ keluar terus-menerus. Arahkan horn ke DASAR api dan sapu dari sisi ke sisi. Klik handle lagi untuk menutup katup.'};
  if(cfg.kind==='co2')return {k:'info',t:'Langkah '+nn+': dekati api sampai dalam jangkauan (sekitar 2 m) tetapi jangan terlalu dekat. Bidik DASAR api, tekan dan tahan tuas (tombol mouse atau jari), lalu sapu dari sisi ke sisi.'};
  if(m.wheel)return {k:'info',t:'Langkah '+nn+': bidik DASAR api, lalu buka tuas nozzle dengan menekan dan menahan (tombol mouse atau jari). Pegang nozzle kuat karena ada hentakan. Sapu dari sisi ke sisi.'};
  return {k:'info',t:'Langkah '+nn+': bidik DASAR api, lalu tekan dan tahan tuas (tombol mouse atau jari) untuk menyemprot. Sapu dari sisi ke sisi.'}}
-function spawn(){var m=mk(),n=noz(),vmax=m.reach*PPM/RK,d=Math.max(40,Math.hypot(st.ax-n.tx,st.ay-n.ty)),a=n.th-Math.min(0.08,18/d)+rnd(-0.04,0.04),v=clamp(1.33*d,0.4*vmax,vmax)*rnd(0.95,1.05);
+function spawn(){var m=mk(),n=noz(),vmax=m.reach*PPM/RK,d=Math.max(40,Math.hypot(st.ax-n.tx,st.ay-n.ty)),a=n.th-Math.min(0.08,18/d)+rnd(-0.04,0.04),v=clamp(1.33*d,0.4*vmax,vmax)*rnd(0.97,1.03);
  st.parts.push({x:n.tx,y:n.ty,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:1.15,r:cfg.kind==='co2'?2.5:3})}
 function update(dt){
- var m=mk(),f=m.fire,cw=f.fw/f.n,base=FLOOR-PAN,i,k,p,fi,s;
+ var m=mk(),f=m.fire,cw=f.fw/f.n,base=baseY(),i,k,p,fi,s;
  st.t+=dt;
  if(st.mv)st.ox=clamp(st.ox+st.mv*(m.wheel?90:130)*dt,0,maxOx());
  if(!st.near&&dist()<=m.near)st.near=true;
@@ -7155,22 +7158,30 @@ function update(dt){
  if(st.spraying){if(st.t0==null)st.t0=st.t;st.acc+=150*dt;while(st.acc>=1){st.acc-=1;spawn()}st.remaining=Math.max(0,st.remaining-dt/m.dur)}
  for(k=st.parts.length-1;k>=0;k--){p=st.parts[k];
   p.x+=p.vx*dt;p.y+=p.vy*dt;var dr=Math.exp(-0.8*dt);p.vx*=dr;p.vy=p.vy*dr+30*dt;p.life-=dt;p.r=(cfg.kind==='co2'?2.5:3)+(1-p.life/1.15)*(cfg.kind==='co2'?11:14);
-  if(!st.out&&p.life>0&&p.life<0.2){for(i=0;i<st.fire.length;i++){fi=st.fire[i];if(fi.h<=0)continue;
-   var hh=fi.h0*(0.25+0.75*fi.h);
-   if(Math.abs(p.x-fi.cx)<cw*0.6&&p.y>base-hh&&p.y<base+12){
-    var low=p.y>base-hh*0.55;fi.h=Math.max(0,fi.h-0.05*(low?1:0.35)*dt);if(low)st.hitLow++;else st.hitHigh++;
+  if(!st.out&&p.life>0&&p.life<0.3){for(i=0;i<st.fire.length;i++){fi=st.fire[i];if(fi.h<=0)continue;
+   var hh=fi.h0*(0.25+0.75*fi.h),ht=Math.max(hh,50);   /* area tembak tidak ikut menciut saat nyala mengecil */
+   if(Math.abs(p.x-fi.cx)<cw*0.75&&p.y>base-ht&&p.y<base+12){
+    var low=p.y>base-Math.max(hh*0.55,30);fi.h=Math.max(0,fi.h-0.07*(low?1:0.35)*dt);if(low)st.hitLow++;else st.hitHigh++;
     if(fi.h<=0){for(var q=0;q<8;q++)st.smoke.push({x:fi.cx+rnd(-8,8),y:base-hh*0.5,vy:rnd(-40,-70),life:rnd(1.2,2),r:rnd(8,16)})}
     break}}}
   if(p.life<=0)st.parts.splice(k,1)}
  for(k=st.smoke.length-1;k>=0;k--){s=st.smoke[k];s.y+=s.vy*dt;s.r+=dt*14;s.life-=dt;if(s.life<=0)st.smoke.splice(k,1)}
  if(!st.out){var all=true;for(i=0;i<st.fire.length;i++)if(st.fire[i].h>0){all=false;break}
-  if(all){st.out=true;st.done=true;st.spraying=false;st.holding=false;st.tEnd=st.t;
+  if(all&&cfg.kind==='co2'&&cfg.fuel==='A'&&!st.reflashed){   /* CO2 kurang cocok untuk Kelas A: bara bisa menyala kembali */
+   if(st.rfAt==null)st.rfAt=st.t+2.2;
+   else if(st.t>=st.rfAt){st.reflashed=true;st.rfAt=null;for(i=0;i<st.fire.length;i++)st.fire[i].h=0.55;flash('Api menyala kembali! Bara kayu masih panas. CO₂ kurang cocok untuk Kelas A.')}}
+  else if(all){st.out=true;st.done=true;st.spraying=false;st.holding=false;st.tEnd=st.t;
    st.res=((st.tEnd-(st.t0||st.tEnd)).toFixed(1)).replace('.',',')+' detik, isi terpakai '+Math.round((1-st.remaining)*100)+'%';
    st.tip=(st.hitHigh/Math.max(1,st.hitLow+st.hitHigh)>0.3)?' Tips: banyak semprotan mengenai ujung nyala; arahkan ke dasar api agar lebih efektif.':' Arah semprotan Anda sudah tepat di dasar api.';
+   if(cfg.fuel==='C')st.tip+=cfg.kind==='co2'?' CO₂ tidak meninggalkan residu, aman untuk peralatan listrik dan elektronik. Pastikan sumber listrik diputus.':' Serbuk meninggalkan residu yang menurunkan isolasi dan dapat merusak peralatan listrik; bersihkan segera dan putuskan sumber listrik.';
+   if(cfg.fuel==='B')st.tip+=' Pastikan tidak ada percikan cairan yang masih menyala di sekitar.';
+   if(cfg.fuel==='A'&&cfg.kind!=='co2')st.tip+=' Periksa dan basahi bara sisa agar tidak menyala kembali.';
+   if(cfg.kind==='co2'&&cfg.fuel==='A')st.tip+=' CO₂ kurang cocok untuk Kelas A; pada kejadian nyata gunakan powder ABC atau media lain yang sesuai.';
    if(m.wheel)st.tip+=cfg.kind==='co2'?' Putar handle ke kanan untuk menutup katup, lalu ventilasi area.':' Tutup tuas nozzle lalu katup silinder, kemudian ventilasi area.';
    if(cfg.kind==='co2'&&!m.wheel)st.tip+=' Ventilasi area setelah memakai CO₂.'}
   else if(st.remaining<=0&&st.parts.length===0){st.done=true;st.spraying=false}}
- if(st.hose&&!st.done&&(front()-noz().tx)/PPM<0.8&&Date.now()>flashUntil)flash('Terlalu dekat dengan api. Mundur sedikit agar aman.')}
+ if(st.hose&&!st.done&&(front()-noz().tx)/PPM<0.8&&Date.now()>flashUntil)flash('Terlalu dekat dengan api. Mundur sedikit agar aman.');
+ if(st.spraying&&Date.now()>flashUntil){var nn=noz();if(Math.hypot(st.ax-nn.tx,st.ay-nn.ty)>m.reach*PPM*1.03)flash('Titik bidik di luar jangkauan semprot. Majukan sedikit atau bidik lebih dekat.')}}
 function rr(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.lineTo(x+w-r,y);c.arcTo(x+w,y,x+w,y+r,r);c.lineTo(x+w,y+h-r);c.arcTo(x+w,y+h,x+w-r,y+h,r);c.lineTo(x+r,y+h);c.arcTo(x,y+h,x,y+h-r,r);c.lineTo(x,y+r);c.arcTo(x,y,x+r,y,r);c.closePath()}
 function flame(c,cx,by,w,hh,seed){var t=st.t,fl=1+0.08*Math.sin(t*11+seed*3)+0.05*Math.sin(t*17+seed),h2=hh*fl,sw=Math.sin(t*5+seed*2)*w*0.12;
  var gr=c.createRadialGradient(cx,by-h2*0.4,2,cx,by-h2*0.4,h2*0.9);gr.addColorStop(0,'rgba(251,146,60,.35)');gr.addColorStop(1,'rgba(251,146,60,0)');c.fillStyle=gr;c.fillRect(cx-h2,by-h2*1.4,h2*2,h2*1.6);
@@ -7178,13 +7189,27 @@ function flame(c,cx,by,w,hh,seed){var t=st.t,fl=1+0.08*Math.sin(t*11+seed*3)+0.0
  for(j=0;j<L.length;j++){var sc=L[j][1],sh=L[j][2];c.fillStyle=L[j][0];c.beginPath();c.moveTo(cx-w/2*sc,by);
   c.bezierCurveTo(cx-w*0.55*sc,by-h2*0.45*sh,cx-w*0.1*sc+sw,by-h2*0.7*sh,cx+sw,by-h2*sh);
   c.bezierCurveTo(cx+w*0.1*sc+sw,by-h2*0.7*sh,cx+w*0.55*sc,by-h2*0.45*sh,cx+w/2*sc,by);c.closePath();c.fill()}}
+function drawFuel(c,f,base){var x0=f.fx-f.fw/2-12,w=f.fw+24,fu=cfg.fuel,h=FU[fu].h,i;
+ if(fu==='B'){c.fillStyle='#475569';rr(c,x0,base,w,h,5);c.fill();c.fillStyle='#64748b';c.fillRect(x0,base,w,5);c.fillStyle='#111827';c.fillRect(x0+6,base+5,w-12,5);c.strokeStyle='rgba(250,204,21,.5)';c.lineWidth=1;c.beginPath();c.moveTo(x0+14,base+7);c.lineTo(x0+w*0.4,base+7);c.stroke();
+  c.fillStyle='#b45309';rr(c,x0+w+8,base+4,18,26,3);c.fill();c.fillStyle='#78350f';c.fillRect(x0+w+13,base,8,6)}
+ else if(fu==='A'){for(i=0;i<3;i++){c.fillStyle=i%2?'#a16207':'#92400e';c.fillRect(x0,base+i*10,w,8)}c.strokeStyle='#451a03';c.lineWidth=1;for(i=0;i<3;i++)c.strokeRect(x0,base+i*10,w,8);
+  c.fillStyle='#d6d3d1';rr(c,x0+4,base-14,26,14,2);c.fill();c.fillStyle='#e7e5e4';rr(c,x0+w-34,base-10,26,10,2);c.fill()}
+ else{c.fillStyle='#64748b';rr(c,x0,base,w,h,4);c.fill();c.strokeStyle='#334155';c.lineWidth=2;c.stroke();
+  c.fillStyle='#475569';for(i=0;i<5;i++)c.fillRect(x0+10,base+8+i*9,w-20,3);
+  c.fillStyle=Math.sin(st.t*6)>0?'#ef4444':'#7f1d1d';c.beginPath();c.arc(x0+w-12,base+10,3.5,0,6.283);c.fill();c.fillStyle='#22c55e';c.beginPath();c.arc(x0+w-12,base+20,3.5,0,6.283);c.fill();
+  c.strokeStyle='#0f172a';c.lineWidth=4;c.beginPath();c.moveTo(x0,base+h-10);c.bezierCurveTo(x0-30,base+h-6,x0-40,FLOOR-4,x0-70,FLOOR-3);c.stroke()}}
+function sparks(c,f,base){var any=false,i,j;for(i=0;i<st.fire.length;i++)if(st.fire[i].h>0){any=true;break}if(!any)return;
+ for(i=0;i<3;i++){if(Math.sin(st.t*37+i*2.3)<0.15)continue;var x=f.fx-f.fw/2-60+((st.t*0.9+i*0.37)%1)*(f.fw+90),y=base+FU.C.h*0.55+Math.sin(st.t*29+i)*10;
+  c.strokeStyle=i%2?'#bfdbfe':'#fef08a';c.lineWidth=1.8;c.beginPath();c.moveTo(x,y);for(j=1;j<4;j++)c.lineTo(x+j*5+Math.sin(st.t*70+i+j)*4,y+(j%2?-7:7)+Math.cos(st.t*61+j)*3);c.stroke()}}
 function draw(){
- var c=ctx,m=mk(),g=geo(),n=noz(),f=m.fire,base=FLOOR-PAN,co=cfg.kind==='co2',ca=cfg.kind==='cart',i,k,p,cw=f.fw/f.n,hold=st.holding&&ready();
+ var c=ctx,m=mk(),g=geo(),n=noz(),f=m.fire,base=baseY(),co=cfg.kind==='co2',ca=cfg.kind==='cart',i,k,p,cw=f.fw/f.n,hold=st.holding&&ready();
  c.clearRect(0,0,W,H);
  var bg=c.createLinearGradient(0,0,0,H);bg.addColorStop(0,'#0f172a');bg.addColorStop(1,'#1e293b');c.fillStyle=bg;c.fillRect(0,0,W,H);
  c.fillStyle='#334155';c.fillRect(0,FLOOR,W,H-FLOOR);c.fillStyle='#475569';c.fillRect(0,FLOOR,W,3);
- c.fillStyle='#475569';rr(c,f.fx-f.fw/2-12,base,f.fw+24,PAN,5);c.fill();c.fillStyle='#64748b';c.fillRect(f.fx-f.fw/2-12,base,f.fw+24,5);
- for(i=0;i<st.fire.length;i++){var fi=st.fire[i];if(fi.h<=0)continue;flame(c,fi.cx,base,cw*1.7,fi.h0*(0.25+0.75*fi.h),fi.seed)}
+ drawFuel(c,f,base);
+ for(i=0;i<st.fire.length;i++){var fi=st.fire[i];if(fi.h<=0)continue;flame(c,fi.cx,base,cw*1.7*FU[cfg.fuel].wf,fi.h0*(0.25+0.75*fi.h),fi.seed)}
+ if(cfg.fuel==='C')sparks(c,f,base);
+ {var fu=FU[cfg.fuel],tt=fu.nm+' · '+fu.sub,tw;c.font='bold 12px sans-serif';c.textBaseline='middle';tw=c.measureText(tt).width;c.textAlign='right';c.fillStyle='#e2e8f0';c.fillText(tt,W-14,22);c.fillStyle=fu.tag;c.beginPath();c.arc(W-14-tw-12,22,6,0,6.283);c.fill();c.textAlign='left'}
  if(m.wheel){c.strokeStyle='#94a3b8';c.lineWidth=5;c.lineCap='round';c.beginPath();c.moveTo(g.bx+4,g.by+g.bh*0.5);c.lineTo(g.bx-34,g.by+g.bh*0.22);c.lineTo(g.bx-34,g.by+g.bh*0.12);c.stroke();c.lineCap='butt';
   c.fillStyle='#111827';c.beginPath();c.arc(g.bx+g.bw*0.28,FLOOR-18,18,0,6.283);c.fill();c.fillStyle='#64748b';c.beginPath();c.arc(g.bx+g.bw*0.28,FLOOR-18,7,0,6.283);c.fill();c.fillStyle='#475569';c.fillRect(g.bx+g.bw*0.72,FLOOR-14,14,14)}
  c.fillStyle=co?'#15803d':'#b91c1c';rr(c,g.bx,g.by,g.bw,g.bh,12);c.fill();c.strokeStyle=co?'#14532d':'#7f1d1d';c.lineWidth=2;c.stroke();
@@ -7227,7 +7252,8 @@ function draw(){
  if(co){c.fillStyle='#6b7280';rr(c,-2,-6,18,12,3);c.fill();c.fillStyle='#111827';c.beginPath();c.moveTo(16,-5);c.lineTo(n.len*0.55,-5);c.lineTo(n.len,-15);c.lineTo(n.len,15);c.lineTo(n.len*0.55,5);c.lineTo(16,5);c.closePath();c.fill();c.strokeStyle=st.spraying?'#bae6fd':'#94a3b8';c.lineWidth=st.spraying?3:1.5;c.stroke()}
  else{c.fillStyle='#111827';c.strokeStyle='#94a3b8';c.lineWidth=1.5;rr(c,-6,-6,NOZ,12,4);c.fill();c.stroke();c.fillStyle=(m.wheel&&hold)?'#fca5a5':'#ef4444';c.fillRect(NOZ-10,-9,6,18)}
  c.restore();c.lineCap='butt';
- if(ready()&&!st.done){c.strokeStyle='rgba(255,255,255,.65)';c.lineWidth=1.5;c.beginPath();c.arc(st.ax,st.ay,11,0,6.283);c.moveTo(st.ax-16,st.ay);c.lineTo(st.ax-6,st.ay);c.moveTo(st.ax+6,st.ay);c.lineTo(st.ax+16,st.ay);c.moveTo(st.ax,st.ay-16);c.lineTo(st.ax,st.ay-6);c.moveTo(st.ax,st.ay+6);c.lineTo(st.ax,st.ay+16);c.stroke()}
+ var tx0=st.hose?n.tx:g.rx+NOZ,rp=m.reach*PPM;c.strokeStyle='rgba(148,163,184,.6)';c.lineWidth=1.5;c.setLineDash([6,6]);c.beginPath();c.moveTo(tx0,FLOOR+14);c.lineTo(tx0+rp,FLOOR+14);c.stroke();c.setLineDash([]);c.beginPath();c.moveTo(tx0+rp,FLOOR+8);c.lineTo(tx0+rp,FLOOR+20);c.stroke();c.font='11px sans-serif';c.fillStyle='#94a3b8';c.textBaseline='middle';c.fillText('Jangkauan semprot ±'+String(m.reach).replace('.',',')+' m',tx0+6,FLOOR+30);
+ if(ready()&&!st.done){c.strokeStyle=Math.hypot(st.ax-n.tx,st.ay-n.ty)>rp*1.03?'rgba(251,146,60,.95)':'rgba(255,255,255,.65)';c.lineWidth=1.5;c.beginPath();c.arc(st.ax,st.ay,11,0,6.283);c.moveTo(st.ax-16,st.ay);c.lineTo(st.ax-6,st.ay);c.moveTo(st.ax+6,st.ay);c.lineTo(st.ax+16,st.ay);c.moveTo(st.ax,st.ay-16);c.lineTo(st.ax,st.ay-6);c.moveTo(st.ax,st.ay+6);c.lineTo(st.ax,st.ay+16);c.stroke()}
  for(k=0;k<st.parts.length;k++){p=st.parts[k];c.globalAlpha=clamp(p.life/0.5,0,1)*(co?0.7:0.5);c.fillStyle=co?'#e0f2fe':'#fef3c7';c.beginPath();c.arc(p.x,p.y,p.r,0,6.283);c.fill()}
  for(k=0;k<st.smoke.length;k++){var s=st.smoke[k];c.globalAlpha=clamp(s.life/2,0,1)*0.35;c.fillStyle='#cbd5e1';c.beginPath();c.arc(s.x,s.y,s.r,0,6.283);c.fill()}
  c.globalAlpha=1;
@@ -7281,11 +7307,14 @@ function infoHtml(){var m=mk(),co=cfg.kind==='co2',w=!!m.wheel,k=cfg.kind,A,B,S;
   B=w?['Dorong troli mendekat (tegak, sekitar 5 m dari api).','Cabut pin, '+(k==='cart'?'putar handle pemicu cartridge':'buka katup silinder (handle T)')+'.','Ambil nozzle dan rentangkan selang penuh.','Bidik dasar api, buka tuas nozzle (pegang kuat, ada hentakan), sapu dari sisi ke sisi.','Setelah padam, tutup tuas nozzle lalu katup, dan ventilasi area.']:['Cabut pin pengaman.',k==='cart'?'Tekan tuas pemicu cartridge.':'Lepas selang dan pegang nozzle.','Bidik dasar api dari jarak sekitar 3 m, bukan ujung nyala.','Tekan dan tahan tuas, sapu dari sisi ke sisi sampai api padam.'];
   S=w?'Acuan: durasi sekitar 35 sampai 47 detik dan jangkauan sekitar 4 sampai 8 m untuk unit troli 20 kg.':'Acuan: durasi sekitar 15 sampai 20 detik dan jangkauan sekitar 3 sampai 7 m untuk unit 6 kg.'}
  return '<div class="rounded-xl bg-slate-50 border border-slate-200 p-3"><p class="font-bold text-slate-900 mb-1">Cara kerja: '+(co?'CO₂':'Powder ABC '+(k==='cart'?'tipe cartridge':'tipe manometer'))+', '+cfg.size+' kg '+(w?'(troli)':'(jinjing)')+'</p><ol class="list-decimal pl-4 space-y-1">'+A.map(function(t){return '<li>'+t+'</li>'}).join('')+'</ol></div>'
- +'<div class="rounded-xl bg-slate-50 border border-slate-200 p-3"><p class="font-bold text-slate-900 mb-1">Langkah memadamkan</p><ol class="list-decimal pl-4 space-y-1">'+B.map(function(t){return '<li>'+t+'</li>'}).join('')+'</ol><p class="mt-2 text-slate-500">'+S+' Simulasi ini disederhanakan untuk latihan dan mengacu pada manual produsen (Yamato Protec, Amerex) serta NFPA 10. Ikuti label APAR Anda dan arahan petugas K3LH.</p></div>'}
-function segs(){var ids=[['asK_cart',cfg.kind==='cart'],['asK_sp',cfg.kind==='sp'],['asK_co2',cfg.kind==='co2'],['asS_6',cfg.size===6],['asS_20',cfg.size===20]];
+ +'<div class="rounded-xl bg-slate-50 border border-slate-200 p-3"><p class="font-bold text-slate-900 mb-1">Langkah memadamkan</p><ol class="list-decimal pl-4 space-y-1">'+B.map(function(t){return '<li>'+t+'</li>'}).join('')+'</ol><p class="mt-2 text-slate-500">'+S+' Simulasi ini disederhanakan untuk latihan dan mengacu pada manual produsen (Yamato Protec, Amerex) serta NFPA 10. Ikuti label APAR Anda dan arahan petugas K3LH.</p></div>'+fuelCard()}
+function fuelCard(){var fu=FU[cfg.fuel],T={A:'Bahan padat biasa seperti kayu, kertas, kain, dan karton. Powder ABC cocok. CO₂ kurang cocok: nyala bisa padam tetapi bara dapat menyala kembali.',B:'Cairan dan gas mudah terbakar seperti oli, solar, bensin, dan cat. Powder ABC dan CO₂ sama-sama cocok. Bidik dasar api dan hindari semprotan yang membuat cairan terpercik.',C:'Panel, kabel, dan mesin bertegangan, kadang disertai percikan listrik. Gunakan APAR yang tidak menghantarkan listrik, yaitu CO₂ atau powder; jangan memakai air. Putuskan sumber listrik bila aman. CO₂ tidak meninggalkan residu, sedangkan serbuk dapat merusak peralatan.'};
+ return '<div class="md:col-span-2 rounded-xl bg-slate-50 border border-slate-200 p-3"><p class="font-bold text-slate-900 mb-1">Bahan terbakar: '+fu.nm+' ('+fu.sub+')</p><p>'+T[cfg.fuel]+'</p></div>'}
+function segs(){var ids=[['asK_cart',cfg.kind==='cart'],['asK_sp',cfg.kind==='sp'],['asK_co2',cfg.kind==='co2'],['asS_6',cfg.size===6],['asS_20',cfg.size===20],['asF_A',cfg.fuel==='A'],['asF_B',cfg.fuel==='B'],['asF_C',cfg.fuel==='C']];
  ids.forEach(function(a){var el=$(a[0]);if(el)el.className='asb'+(a[1]?' on':'')});
  var inf=$('asInfo');if(inf)inf.innerHTML=infoHtml();var l=$('asPwL');if(l)l.textContent=cfg.kind==='co2'?'Isi CO₂':'Serbuk APAR';buildSteps()}
-function setCfg(k,s){cfg.kind=k;cfg.size=s;reset();segs();resize()}
+function setCfg(k,s){var was=cfg.kind;cfg.kind=k;cfg.size=s;if(k==='co2'&&was!=='co2')cfg.fuel='C';reset();segs();resize()}
+function setFuel(fu){cfg.fuel=fu;reset();segs();resize()}
 function addCss(){if(cssOn)return;cssOn=true;var s=document.createElement('style');s.id='apar-sim-css';
  s.textContent='.asb{border:1px solid #cbd5e1;background:#f1f5f9;color:#334155;border-radius:10px;padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer}.asb.on{background:#b91c1c;border-color:#b91c1c;color:#fff}.asb:disabled{opacity:.4;cursor:default}.asb:focus-visible{outline:2px solid #1d4ed8;outline-offset:2px}.asbar{height:8px;border-radius:6px;background:#e2e8f0;overflow:hidden}.asbar>div{height:100%;border-radius:6px}';
  document.head.appendChild(s)}
@@ -7295,6 +7324,7 @@ function open(){
  modal.innerHTML='<div class="bg-white rounded-2xl shadow-2xl w-full max-w-5xl my-auto overflow-hidden text-slate-800">'
  +'<div class="flex items-center justify-between px-4 py-3 bg-gradient-to-r from-red-800 to-red-600 text-white"><div class="font-bold text-sm md:text-base">🧯 Simulasi Interaktif APAR: Powder dan CO₂</div><button type="button" id="asX" aria-label="Tutup" class="text-2xl leading-none px-2">✕</button></div>'
  +'<div class="p-3 md:p-4 space-y-3"><div class="flex flex-wrap gap-2 items-center"><span class="text-xs font-bold text-slate-500">Jenis</span><button type="button" id="asK_cart" class="asb">Powder · cartridge</button><button type="button" id="asK_sp" class="asb">Powder · manometer</button><button type="button" id="asK_co2" class="asb">CO₂</button><span class="text-xs font-bold text-slate-500 ml-2">Ukuran</span><button type="button" id="asS_6" class="asb">6 kg (jinjing)</button><button type="button" id="asS_20" class="asb">20 kg (troli)</button><label class="ml-auto flex items-center gap-1 text-xs text-slate-600"><input type="checkbox" id="asLb" checked> Label bagian</label></div>'
+ +'<div class="flex flex-wrap gap-2 items-center"><span class="text-xs font-bold text-slate-500">Bahan terbakar</span><button type="button" id="asF_A" class="asb">A · Kayu, kertas</button><button type="button" id="asF_B" class="asb">B · Oli, solar</button><button type="button" id="asF_C" class="asb">C · Panel listrik</button></div>'
  +'<div id="asMsg" class="rounded-xl border text-xs md:text-sm px-3 py-2 font-semibold" aria-live="polite"></div>'
  +'<div class="rounded-xl overflow-hidden bg-slate-900"><canvas id="asCv" style="display:block;width:100%;touch-action:none;cursor:crosshair" aria-label="Area simulasi pemadaman api"></canvas></div>'
  +'<div class="grid grid-cols-2 gap-3 text-[11px] text-slate-600"><div><span id="asPwL">Serbuk APAR</span><div class="asbar mt-1"><div id="asPw" style="background:#f59e0b;width:100%"></div></div></div><div>Api<div class="asbar mt-1"><div id="asFr" style="background:#ef4444;width:100%"></div></div></div></div>'
@@ -7305,6 +7335,7 @@ function open(){
  cv=$('asCv');ctx=cv.getContext('2d');segs();resize();
  $('asX').onclick=close;modal.addEventListener('click',function(e){if(e.target===modal)close()});
  $('asK_cart').onclick=function(){setCfg('cart',cfg.size)};$('asK_sp').onclick=function(){setCfg('sp',cfg.size)};$('asK_co2').onclick=function(){setCfg('co2',cfg.size)};
+ $('asF_A').onclick=function(){setFuel('A')};$('asF_B').onclick=function(){setFuel('B')};$('asF_C').onclick=function(){setFuel('C')};
  $('asS_6').onclick=function(){setCfg(cfg.kind,6)};$('asS_20').onclick=function(){setCfg(cfg.kind,20)};
  $('asLb').onchange=function(){showLb=this.checked};$('asRs').onclick=function(){reset();buildSteps()};
  [['asML',-1],['asMR',1]].forEach(function(a){var b=$(a[0]);b.addEventListener('pointerdown',function(e){act();st.mv=a[1];try{b.setPointerCapture(e.pointerId)}catch(x){}});['pointerup','pointercancel','lostpointercapture'].forEach(function(n){b.addEventListener(n,function(){st.mv=0})})});
@@ -7321,7 +7352,7 @@ function open(){
 function close(){if(!modal)return;cancelAnimationFrame(raf);clearInterval(idleTm);document.removeEventListener('keydown',onKeyDown);document.removeEventListener('keyup',onKeyUp);window.removeEventListener('resize',resize);
  document.body.style.overflow=prevOv;modal.remove();modal=null;cv=null;ctx=null}
 var btn=$('aparSimOpen');if(btn)btn.addEventListener('click',open);
-window.AparSim={open:open,close:close,__dbg:{reset:reset,update:update,draw:draw,st:function(){return st},cfg:cfg,stepList:stepList,doStep:doStep,startHold:startHold,stageMsg:stageMsg,noz:noz,geo:geo,mk:mk,setCfg:setCfg,ready:ready,prepDone:prepDone,dist:dist,maxOx:maxOx,front:front,whyNot:whyNot}};
+window.AparSim={open:open,close:close,__dbg:{reset:reset,update:update,draw:draw,st:function(){return st},cfg:cfg,stepList:stepList,doStep:doStep,startHold:startHold,stageMsg:stageMsg,noz:noz,geo:geo,mk:mk,setCfg:setCfg,setFuel:setFuel,ready:ready,prepDone:prepDone,dist:dist,maxOx:maxOx,front:front,whyNot:whyNot}};
 })();
 </script>
 
