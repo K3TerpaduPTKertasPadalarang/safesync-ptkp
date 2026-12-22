@@ -7089,10 +7089,10 @@ window.setupNavigation=function(){SN.apply(this,arguments);const nav=$('navButto
 (function(){
 var W=960,H=540,FLOOR=470,NOZ=46,PPM=56,RK=0.752;
 var MD={
- pow6:{ag:'pow',bw:104,bh:200,wheel:0,dur:20,reach:6.3,near:0,fire:{n:5,fw:120,fh:120,fx:650}},
- pow20:{ag:'pow',bw:136,bh:250,wheel:1,dur:40,reach:8,near:4.5,fire:{n:6,fw:150,fh:150,fx:850}},
- co6:{ag:'co2',bw:76,bh:215,wheel:0,dur:15,reach:2.4,near:0,fire:{n:3,fw:60,fh:90,fx:680}},
- co20:{ag:'co2',bw:104,bh:245,wheel:1,dur:40,reach:4.6,near:2.6,fire:{n:4,fw:110,fh:125,fx:770}}};
+ pow6:{ag:'pow',bw:104,bh:200,wheel:0,dur:20,reach:6.3,near:0,safe:3,fire:{n:5,fw:120,fh:120,fx:650}},
+ pow20:{ag:'pow',bw:136,bh:250,wheel:1,dur:40,reach:8,near:5,safe:4,fire:{n:6,fw:150,fh:150,fx:850}},
+ co6:{ag:'co2',bw:76,bh:215,wheel:0,dur:15,reach:2.4,near:0,safe:1,fire:{n:3,fw:60,fh:115,fx:680}},
+ co20:{ag:'co2',bw:104,bh:245,wheel:1,dur:40,reach:5,near:3.2,safe:2,fire:{n:4,fw:100,fh:135,fx:770}}};
 var FU={A:{h:30,hf:1.1,wf:1,tag:'#f8fafc',nm:'Kelas A',sub:'bahan padat biasa: kayu, kertas, kain'},B:{h:30,hf:0.85,wf:1.25,tag:'#facc15',nm:'Kelas B',sub:'cairan mudah terbakar: oli, solar, cat'},C:{h:62,hf:0.9,wf:0.9,tag:'#3b82f6',nm:'Kelas C',sub:'panel dan peralatan listrik bertegangan'}};
 var cfg={kind:'cart',size:6,fuel:'A'},st={},modal=null,cv=null,ctx=null,dpr=1,raf=0,last=0,idleTm=0,lastAct=0,prevOv='',flashMsg='',flashUntil=0,showLb=true,msgKey='',cssOn=false,tick=0,stepSig='';
 var $=function(id){return document.getElementById(id)};
@@ -7145,7 +7145,7 @@ function stageMsg(){
  if(cfg.kind==='co2')return {k:'info',t:'Langkah '+nn+': dekati api sampai dalam jangkauan (sekitar 2 m) tetapi jangan terlalu dekat. Bidik DASAR api, tekan dan tahan tuas (tombol mouse atau jari), lalu sapu dari sisi ke sisi.'};
  if(m.wheel)return {k:'info',t:'Langkah '+nn+': bidik DASAR api, lalu buka tuas nozzle dengan menekan dan menahan (tombol mouse atau jari). Pegang nozzle kuat karena ada hentakan. Sapu dari sisi ke sisi.'};
  return {k:'info',t:'Langkah '+nn+': bidik DASAR api, lalu tekan dan tahan tuas (tombol mouse atau jari) untuk menyemprot. Sapu dari sisi ke sisi.'}}
-function spawn(){var m=mk(),n=noz(),vmax=m.reach*PPM/RK,d=Math.max(40,Math.hypot(st.ax-n.tx,st.ay-n.ty)),a=n.th-Math.min(0.08,18/d)+rnd(-0.04,0.04),v=clamp(1.33*d,0.4*vmax,vmax)*rnd(0.97,1.03);
+function spawn(){var m=mk(),n=noz(),vmax=m.reach*PPM/RK,a=n.th-0.04+rnd(-0.04,0.04),v=vmax*rnd(0.97,1.03);   /* semburan lurus ke arah nozzle sampai batas jangkauan; yang mengenai api memadamkan */
  st.parts.push({x:n.tx,y:n.ty,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:1.15,r:cfg.kind==='co2'?2.5:3})}
 function update(dt){
  var m=mk(),f=m.fire,cw=f.fw/f.n,base=baseY(),i,k,p,fi,s;
@@ -7158,10 +7158,10 @@ function update(dt){
  if(st.spraying){if(st.t0==null)st.t0=st.t;st.acc+=150*dt;while(st.acc>=1){st.acc-=1;spawn()}st.remaining=Math.max(0,st.remaining-dt/m.dur)}
  for(k=st.parts.length-1;k>=0;k--){p=st.parts[k];
   p.x+=p.vx*dt;p.y+=p.vy*dt;var dr=Math.exp(-0.8*dt);p.vx*=dr;p.vy=p.vy*dr+30*dt;p.life-=dt;p.r=(cfg.kind==='co2'?2.5:3)+(1-p.life/1.15)*(cfg.kind==='co2'?11:14);
-  if(!st.out&&p.life>0&&p.life<0.3){for(i=0;i<st.fire.length;i++){fi=st.fire[i];if(fi.h<=0)continue;
-   var hh=fi.h0*(0.25+0.75*fi.h),ht=Math.max(hh,50);   /* area tembak tidak ikut menciut saat nyala mengecil */
-   if(Math.abs(p.x-fi.cx)<cw*0.75&&p.y>base-ht&&p.y<base+12){
-    var low=p.y>base-Math.max(hh*0.55,30);fi.h=Math.max(0,fi.h-0.07*(low?1:0.35)*dt);if(low)st.hitLow++;else st.hitHigh++;
+  if(!st.out&&p.life>0){for(i=0;i<st.fire.length;i++){fi=st.fire[i];if(fi.h<=0)continue;
+   var hh=fi.h0*(0.25+0.75*fi.h),ht=Math.max(hh*1.1,fi.h0*0.85);   /* area tembak tidak menciut saat nyala mengecil; awan serbuk yang menyentuh nyala sudah dihitung */
+   if(Math.abs(p.x-fi.cx)<cw*0.75&&p.y+p.r>base-ht&&p.y<base+12){
+    var low=p.y>base-fi.h0*0.55;fi.h=Math.max(0,fi.h-0.06*(low?1:0.5)*dt);if(low)st.hitLow++;else st.hitHigh++;
     if(fi.h<=0){for(var q=0;q<8;q++)st.smoke.push({x:fi.cx+rnd(-8,8),y:base-hh*0.5,vy:rnd(-40,-70),life:rnd(1.2,2),r:rnd(8,16)})}
     break}}}
   if(p.life<=0)st.parts.splice(k,1)}
@@ -7180,8 +7180,8 @@ function update(dt){
    if(m.wheel)st.tip+=cfg.kind==='co2'?' Putar handle ke kanan untuk menutup katup, lalu ventilasi area.':' Tutup tuas nozzle lalu katup silinder, kemudian ventilasi area.';
    if(cfg.kind==='co2'&&!m.wheel)st.tip+=' Ventilasi area setelah memakai CO₂.'}
   else if(st.remaining<=0&&st.parts.length===0){st.done=true;st.spraying=false}}
- if(st.hose&&!st.done&&(front()-noz().tx)/PPM<0.8&&Date.now()>flashUntil)flash('Terlalu dekat dengan api. Mundur sedikit agar aman.');
- if(st.spraying&&Date.now()>flashUntil){var nn=noz();if(Math.hypot(st.ax-nn.tx,st.ay-nn.ty)>m.reach*PPM*1.03)flash('Titik bidik di luar jangkauan semprot. Majukan sedikit atau bidik lebih dekat.')}}
+ if(st.hose&&!st.done&&(front()-noz().tx)/PPM<m.safe&&Date.now()>flashUntil)flash('Terlalu dekat dengan api. Jaga jarak aman minimal '+String(m.safe).replace('.',',')+' m, lalu bidik dasar api.');
+ if(st.spraying&&Date.now()>flashUntil){var nn=noz();if(front()-nn.tx>m.reach*PPM)flash('Api di luar jangkauan semprot. Majukan sedikit, tetapi tetap jaga jarak aman.')}}
 function rr(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.lineTo(x+w-r,y);c.arcTo(x+w,y,x+w,y+r,r);c.lineTo(x+w,y+h-r);c.arcTo(x+w,y+h,x+w-r,y+h,r);c.lineTo(x+r,y+h);c.arcTo(x,y+h,x,y+h-r,r);c.lineTo(x,y+r);c.arcTo(x,y,x+r,y,r);c.closePath()}
 function flame(c,cx,by,w,hh,seed){var t=st.t,fl=1+0.08*Math.sin(t*11+seed*3)+0.05*Math.sin(t*17+seed),h2=hh*fl,sw=Math.sin(t*5+seed*2)*w*0.12;
  var gr=c.createRadialGradient(cx,by-h2*0.4,2,cx,by-h2*0.4,h2*0.9);gr.addColorStop(0,'rgba(251,146,60,.35)');gr.addColorStop(1,'rgba(251,146,60,0)');c.fillStyle=gr;c.fillRect(cx-h2,by-h2*1.4,h2*2,h2*1.6);
@@ -7253,7 +7253,7 @@ function draw(){
  else{c.fillStyle='#111827';c.strokeStyle='#94a3b8';c.lineWidth=1.5;rr(c,-6,-6,NOZ,12,4);c.fill();c.stroke();c.fillStyle=(m.wheel&&hold)?'#fca5a5':'#ef4444';c.fillRect(NOZ-10,-9,6,18)}
  c.restore();c.lineCap='butt';
  var tx0=st.hose?n.tx:g.rx+NOZ,rp=m.reach*PPM;c.strokeStyle='rgba(148,163,184,.6)';c.lineWidth=1.5;c.setLineDash([6,6]);c.beginPath();c.moveTo(tx0,FLOOR+14);c.lineTo(tx0+rp,FLOOR+14);c.stroke();c.setLineDash([]);c.beginPath();c.moveTo(tx0+rp,FLOOR+8);c.lineTo(tx0+rp,FLOOR+20);c.stroke();c.font='11px sans-serif';c.fillStyle='#94a3b8';c.textBaseline='middle';c.fillText('Jangkauan semprot ±'+String(m.reach).replace('.',',')+' m',tx0+6,FLOOR+30);
- if(ready()&&!st.done){c.strokeStyle=Math.hypot(st.ax-n.tx,st.ay-n.ty)>rp*1.03?'rgba(251,146,60,.95)':'rgba(255,255,255,.65)';c.lineWidth=1.5;c.beginPath();c.arc(st.ax,st.ay,11,0,6.283);c.moveTo(st.ax-16,st.ay);c.lineTo(st.ax-6,st.ay);c.moveTo(st.ax+6,st.ay);c.lineTo(st.ax+16,st.ay);c.moveTo(st.ax,st.ay-16);c.lineTo(st.ax,st.ay-6);c.moveTo(st.ax,st.ay+6);c.lineTo(st.ax,st.ay+16);c.stroke()}
+ if(ready()&&!st.done){c.strokeStyle=front()-n.tx>rp?'rgba(251,146,60,.95)':'rgba(255,255,255,.65)';c.lineWidth=1.5;c.beginPath();c.arc(st.ax,st.ay,11,0,6.283);c.moveTo(st.ax-16,st.ay);c.lineTo(st.ax-6,st.ay);c.moveTo(st.ax+6,st.ay);c.lineTo(st.ax+16,st.ay);c.moveTo(st.ax,st.ay-16);c.lineTo(st.ax,st.ay-6);c.moveTo(st.ax,st.ay+6);c.lineTo(st.ax,st.ay+16);c.stroke()}
  for(k=0;k<st.parts.length;k++){p=st.parts[k];c.globalAlpha=clamp(p.life/0.5,0,1)*(co?0.7:0.5);c.fillStyle=co?'#e0f2fe':'#fef3c7';c.beginPath();c.arc(p.x,p.y,p.r,0,6.283);c.fill()}
  for(k=0;k<st.smoke.length;k++){var s=st.smoke[k];c.globalAlpha=clamp(s.life/2,0,1)*0.35;c.fillStyle='#cbd5e1';c.beginPath();c.arc(s.x,s.y,s.r,0,6.283);c.fill()}
  c.globalAlpha=1;
@@ -7273,7 +7273,8 @@ function setMsg(){var mm=stageMsg(),t=mm.t,k=mm.k;if(flashMsg&&Date.now()<flashU
  el.className='rounded-xl border text-xs md:text-sm px-3 py-2 font-semibold '+(k==='ok'?'bg-green-50 border-green-300 text-green-800':k==='warn'?'bg-red-50 border-red-200 text-red-800':'bg-amber-50 border-amber-200 text-amber-900')}
 function meters(){var a=$('asPw'),b=$('asFr'),d=$('asDist');if(a)a.style.width=Math.round(st.remaining*100)+'%';
  if(b){var s=0,i;for(i=0;i<st.fire.length;i++)s+=st.fire[i].h;b.style.width=Math.round(s/st.fire.length*100)+'%'}
- if(d){var dd=dist(),m=mk();d.textContent='Jarak ke api: '+dd.toFixed(1).replace('.',',')+' m  ·  Jangkauan semprot: sekitar '+String(m.reach).replace('.',',')+' m'}}
+ if(d){var m=mk(),g=geo(),dd=(front()-(st.hose?noz().tx:g.rx+NOZ))/PPM,ok=dd>=m.safe,f1=function(v){return String(v).replace('.',',')};
+  d.textContent='Jarak ke api: '+dd.toFixed(1).replace('.',',')+' m  ·  Jarak aman: minimal '+f1(m.safe)+' m  ·  Jangkauan semprot: sekitar '+f1(m.reach)+' m';d.style.color=ok?'':'#b91c1c';d.style.fontWeight=ok?'':'700'}}
 function buildSteps(){var box=$('asSteps');if(!box)return;var L=stepList(),h='',i,n=0;
  for(i=0;i<L.length;i++){if(!L[i].label)continue;h+='<button type="button" class="asb" data-s="'+L[i].id+'">'+(i+1)+' · '+L[i].label+'</button>'}
  box.innerHTML=h;var bs=box.querySelectorAll('button');for(i=0;i<bs.length;i++)bs[i].onclick=function(){doStep(this.getAttribute('data-s'))}}
@@ -7300,11 +7301,11 @@ function onKeyUp(e){if(e.key===' ')st.holding=false;if(e.key==='ArrowRight'||e.k
 function infoHtml(){var m=mk(),co=cfg.kind==='co2',w=!!m.wheel,k=cfg.kind,A,B,S;
  if(co){A=w?['Silinder baja besar di atas troli berisi CO₂ cair bertekanan tinggi, tanpa manometer. Isi diperiksa dengan menimbang.','Handle putar di katup dibuka sekali (putar ke kiri). CO₂ cair naik lewat pipa siphon, keluar lewat selang panjang dan horn, lalu menjadi gas dan butiran es kering yang sangat dingin.','CO₂ keluar terus-menerus sampai handle ditutup (putar ke kanan) atau isi habis. Menurunkan kadar oksigen dan suhu di sekitar api.']:
   ['Tabung baja tebal berisi CO₂ cair bertekanan tinggi, bukan serbuk, dan tanpa manometer. Isi diperiksa dengan menimbang.','Menekan tuas membuka katup. CO₂ cair naik lewat pipa siphon ke selang dan horn, lalu menjadi gas dan butiran es kering yang sangat dingin.','Horn harus selalu terpasang; tanpa horn, tabung bisa terhentak keras saat menyemprot.'];
-  B=w?['Dorong troli mendekat (jangkauan sekitar 4,5 m).','Cabut pin, lepas selang dan horn, rentangkan selang penuh.','Putar handle ke kiri, bidik dasar api, sapu dari sisi ke sisi.','Putar handle ke kanan untuk menutup, lalu ventilasi area.']:['Cabut pin pengaman.','Lepas selang dan pegang horn pada gagangnya; bagian logam horn sangat dingin.','Dekati api (jangkauan hanya sekitar 1 sampai 2,5 m), tekan tuas, bidik dasar api, sapu.','Ventilasi area setelah memakai CO₂ karena kadar tinggi dapat menyebabkan sesak napas.'];
+  B=w?['Dorong troli mendekat hingga jarak sekitar 3 m (jangkauan sekitar 4,6 m), jangan kurang dari 2 m.','Cabut pin, lepas selang dan horn, rentangkan selang penuh.','Putar handle ke kiri, bidik dasar api, sapu dari sisi ke sisi.','Putar handle ke kanan untuk menutup, lalu ventilasi area.']:['Cabut pin pengaman.','Lepas selang dan pegang horn pada gagangnya; bagian logam horn sangat dingin.','Dekati api hingga dalam jangkauan (sekitar 2 m), tetapi tidak kurang dari jarak aman sekitar 1 m. Tekan tuas dan bidik dasar api.','Ventilasi area setelah memakai CO₂ karena kadar tinggi dapat menyebabkan sesak napas.'];
   S=w?'Acuan: durasi sekitar 40 detik dan jangkauan sekitar 4,5 m untuk unit troli (kelas 50 lb).':'Acuan: durasi belasan detik dan jangkauan sekitar 1 sampai 2,5 m (NFPA 10).'}
  else{if(k==='cart'){A=w?['Tabung berisi serbuk dan belum bertekanan; gas pendorong ada di cartridge terpisah.','Handle pemicu menusuk cartridge, gas masuk ke tabung sampai bertekanan dan mengaduk serbuk.','Serbuk keluar lewat selang panjang ke nozzle yang punya tuas sendiri untuk membuka dan menutup semprotan.']:['Tabung berisi serbuk dan belum bertekanan. Gas pendorong disimpan terpisah di dalam cartridge.','Menekan tuas menusuk segel cartridge. Gas mengalir lewat pipa gas ke dasar tabung dan mengaduk serbuk.','Tekanan naik, lalu serbuk terdorong lewat pipa siphon ke selang dan nozzle.']}
   else{A=w?['Silinder sudah bertekanan nitrogen sejak diisi. Manometer menunjukkan tekanan; zona hijau berarti siap pakai.','Handle katup (T) dibuka sekali sehingga selang terisi serbuk bertekanan sampai ke nozzle yang masih tertutup.','Tuas nozzle membuka dan menutup semprotan. Jarum manometer turun seiring isi berkurang.']:['Tabung sudah bertekanan nitrogen sejak diisi. Manometer menunjukkan tekanan; zona hijau berarti siap pakai.','Menekan tuas membuka katup. Tekanan nitrogen langsung mendorong serbuk naik lewat pipa siphon.','Jarum manometer turun perlahan seiring serbuk berkurang.']}
-  B=w?['Dorong troli mendekat (tegak, sekitar 5 m dari api).','Cabut pin, '+(k==='cart'?'putar handle pemicu cartridge':'buka katup silinder (handle T)')+'.','Ambil nozzle dan rentangkan selang penuh.','Bidik dasar api, buka tuas nozzle (pegang kuat, ada hentakan), sapu dari sisi ke sisi.','Setelah padam, tutup tuas nozzle lalu katup, dan ventilasi area.']:['Cabut pin pengaman.',k==='cart'?'Tekan tuas pemicu cartridge.':'Lepas selang dan pegang nozzle.','Bidik dasar api dari jarak sekitar 3 m, bukan ujung nyala.','Tekan dan tahan tuas, sapu dari sisi ke sisi sampai api padam.'];
+  B=w?['Dorong troli mendekat dalam posisi tegak, sekitar 4 sampai 5 m dari api (jangan kurang dari 4 m).','Cabut pin, '+(k==='cart'?'putar handle pemicu cartridge':'buka katup silinder (handle T)')+'.','Ambil nozzle dan rentangkan selang penuh.','Bidik dasar api, buka tuas nozzle (pegang kuat, ada hentakan), sapu dari sisi ke sisi.','Setelah padam, tutup tuas nozzle lalu katup, dan ventilasi area.']:['Cabut pin pengaman.',k==='cart'?'Tekan tuas pemicu cartridge.':'Lepas selang dan pegang nozzle.','Bidik dasar api dari jarak aman sekitar 3 m, bukan ujung nyala.','Tekan dan tahan tuas, sapu dari sisi ke sisi sampai api padam.'];
   S=w?'Acuan: durasi sekitar 35 sampai 47 detik dan jangkauan sekitar 4 sampai 8 m untuk unit troli 20 kg.':'Acuan: durasi sekitar 15 sampai 20 detik dan jangkauan sekitar 3 sampai 7 m untuk unit 6 kg.'}
  return '<div class="rounded-xl bg-slate-50 border border-slate-200 p-3"><p class="font-bold text-slate-900 mb-1">Cara kerja: '+(co?'CO₂':'Powder ABC '+(k==='cart'?'tipe cartridge':'tipe manometer'))+', '+cfg.size+' kg '+(w?'(troli)':'(jinjing)')+'</p><ol class="list-decimal pl-4 space-y-1">'+A.map(function(t){return '<li>'+t+'</li>'}).join('')+'</ol></div>'
  +'<div class="rounded-xl bg-slate-50 border border-slate-200 p-3"><p class="font-bold text-slate-900 mb-1">Langkah memadamkan</p><ol class="list-decimal pl-4 space-y-1">'+B.map(function(t){return '<li>'+t+'</li>'}).join('')+'</ol><p class="mt-2 text-slate-500">'+S+' Simulasi ini disederhanakan untuk latihan dan mengacu pada manual produsen (Yamato Protec, Amerex) serta NFPA 10. Ikuti label APAR Anda dan arahan petugas K3LH.</p></div>'+fuelCard()}
